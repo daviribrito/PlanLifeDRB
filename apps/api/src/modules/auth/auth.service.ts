@@ -74,19 +74,16 @@ export class AuthService {
       values.push(userId);
       await db.run(`UPDATE planlifedrb.perfis SET ${sets.join(', ')} WHERE user_id = $${i}`, values);
     });
+    if (data.timezone !== undefined) {
+      this.ctx.db.run('UPDATE users SET timezone = ? WHERE id = ?', [data.timezone, userId]);
+    }
     return this.getProfile(userId, email);
   }
 
-  /**
-   * Leitura síncrona do usuário via SQLite (módulos ainda não migrados: AI, Dashboard).
-   * @deprecated Remover quando PL-001a migrar todos os módulos para Postgres.
-   */
-  getUser(userId: string): { id: string; name: string; email: string; timezone: string } {
-    const row = this.ctx.db.get<{ name: string; email: string; timezone: string }>(
-      'SELECT name, email, timezone FROM users WHERE id = ?',
-      [userId],
-    );
-    return { id: userId, name: row?.name ?? '', email: row?.email ?? '', timezone: row?.timezone ?? 'America/Sao_Paulo' };
+  /** Nome e fuso do usuário lidos sincronamente do SQLite (usado por buildSystemPrompt etc.). */
+  getUser(userId: string): { name: string; timezone: string } {
+    const r = this.ctx.db.get<{ name: string; timezone: string }>('SELECT name, timezone FROM users WHERE id = ?', [userId]);
+    return r ?? { name: 'usuário', timezone: 'America/Sao_Paulo' };
   }
 
   /** Lista user_ids ativos (usado internamente por notificações, dashboard etc.). */

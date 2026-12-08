@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import { nowIso } from '../../context.js';
-import { parseJson } from '../../db/database.js';
 import { decrypt, encrypt, subKey } from '../../lib/crypto.js';
 import { AppError, badRequest, notFound, parse } from '../../lib/errors.js';
 import type { Services } from '../../services.js';
@@ -87,8 +86,8 @@ export class AiService {
 
   // ------------------------------------------------------------ configurações
 
-  getSettings(userId: string) {
-    const r = this.row(userId);
+  async getSettings(userId: string) {
+    const r = await this.row(userId);
     if (!r) return { configured: false, provider: null, model: null, baseUrl: null, temperature: 0.4, hasApiKey: false, apiKeyPreview: null, updatedAt: null };
     const key = r.api_key_enc ? this.decryptKey(userId, r.api_key_enc) : null;
     const needsKey = AI_PROVIDERS.find((p) => p.id === r.provider)!.requiresApiKey;
@@ -104,33 +103,35 @@ export class AiService {
     };
   }
 
-  saveSettings(userId: string, input: unknown) {
+  async saveSettings(userId: string, input: unknown) {
     const d = parse(settingsSchema, input);
-    const cur = this.row(userId);
+    const cur = await this.row(userId);
     const providerChanged = cur && cur.provider !== d.provider;
     const meta = AI_PROVIDERS.find((p) => p.id === d.provider)!;
     const apiKeyEnc =
       d.apiKey === undefined ? (providerChanged ? null : (cur?.api_key_enc ?? null)) : d.apiKey === null ? null : encrypt(d.apiKey, this.keyKey, `ai:${userId}`);
-    this.ctx.db.run(
-      `INSERT INTO ai_settings (user_id, provider, model, api_key_enc, base_url, temperature, updated_at)
-       VALUES (@userId, @provider, @model, @key, @baseUrl, @temperature, @now)
-       ON CONFLICT (user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model, api_key_enc=excluded.api_key_enc,
-         base_url=excluded.base_url, temperature=excluded.temperature, updated_at=excluded.updated_at`,
-      {
-        userId,
-        provider: d.provider,
-        model: d.model ?? (providerChanged || !cur ? meta.defaultModel : cur.model),
-        key: apiKeyEnc,
-        baseUrl: d.baseUrl !== undefined ? d.baseUrl : providerChanged ? null : (cur?.base_url ?? null),
-        temperature: d.temperature ?? cur?.temperature ?? 0.4,
-        now: nowIso(this.ctx),
-      },
+    await this.ctx.adb.asService((db) =>
+      db.run(
+        `INSERT INTO planlifedrb.ai_settings (user_id, provider, model, api_key_enc, base_url, temperature, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model, api_key_enc=excluded.api_key_enc,
+           base_url=excluded.base_url, temperature=excluded.temperature, updated_at=excluded.updated_at`,
+        [
+          userId,
+          d.provider,
+          d.model ?? (providerChanged || !cur ? meta.defaultModel : cur.model),
+          apiKeyEnc,
+          d.baseUrl !== undefined ? d.baseUrl : providerChanged ? null : (cur?.base_url ?? null),
+          d.temperature ?? cur?.temperature ?? 0.4,
+          nowIso(this.ctx),
+        ],
+      ),
     );
     return this.getSettings(userId);
   }
 
   async testConnection(userId: string) {
-    const provider = this.provider(userId);
+    const provider = await this.provider(userId);
     const started = Date.now();
     const res = await provider.chat({
       system: 'Você é um teste de conexão.',
@@ -145,16 +146,16 @@ export class AiService {
 
   async chat(userId: string, input: unknown) {
     const { message, conversationId } = parse(chatSchema, input);
-    const provider = this.provider(userId);
-    const settings = this.row(userId)!;
-    const convId = conversationId ?? this.createConversation(userId, message);
-    if (conversationId) this.conversationRow(userId, conversationId);
+    const provider = await this.provider(userId);
+    const settings = (await this.row(userId))!;
+    const convId = conversationId ?? await this.createConversation(userId, message);
+    if (conversationId) await this.conversationRow(userId, conversationId);
 
     const services = this.services();
     const result = await runAgent({
       provider,
       system: buildSystemPrompt(services, userId),
-      history: this.history(convId),
+      history: await this.history(convId),
       userMessage: message,
       tools: buildTools(services),
       userId,
@@ -162,18 +163,22 @@ export class AiService {
     });
 
     const now = nowIso(this.ctx);
-    this.ctx.db.transaction(() => {
-      this.ctx.db.run('INSERT INTO ai_messages (id, conversation_id, role, content, actions, created_at) VALUES (?, ?, ?, ?, NULL, ?)', [randomUUID(), convId, 'user', message, now]);
-      this.ctx.db.run('INSERT INTO ai_messages (id, conversation_id, role, content, actions, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    await this.ctx.adb.asService((db) =>
+      db.run('INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions) VALUES ($1, $2, $3, $4, $5, NULL)', [randomUUID(), convId, userId, 'user', message]),
+    );
+    await this.ctx.adb.asService((db) =>
+      db.run('INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions) VALUES ($1, $2, $3, $4, $5, $6)', [
         randomUUID(),
         convId,
+        userId,
         'assistant',
         result.reply,
         JSON.stringify(result.actions),
-        now,
-      ]);
-      this.ctx.db.run('UPDATE ai_conversations SET updated_at = ? WHERE id = ?', [now, convId]);
-    });
+      ]),
+    );
+    await this.ctx.adb.asService((db) =>
+      db.run('UPDATE planlifedrb.ai_conversations SET updated_at = $1 WHERE id = $2', [now, convId]),
+    );
 
     return {
       conversationId: convId,
@@ -184,36 +189,43 @@ export class AiService {
     };
   }
 
-  listConversations(userId: string) {
-    return this.ctx.db
-      .all<{ id: string; title: string; created_at: string; updated_at: string; messages: number }>(
-        `SELECT c.*, (SELECT COUNT(*) FROM ai_messages m WHERE m.conversation_id = c.id) AS messages
-         FROM ai_conversations c WHERE c.user_id = ? ORDER BY c.updated_at DESC`,
+  async listConversations(userId: string) {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ id: string; title: string; created_at: string; updated_at: string; messages: number }>(
+        `SELECT c.*, (SELECT COUNT(*)::int FROM planlifedrb.ai_messages m WHERE m.conversation_id = c.id) AS messages
+         FROM planlifedrb.ai_conversations c WHERE c.user_id = $1 ORDER BY c.updated_at DESC`,
         [userId],
-      )
-      .map((c) => ({ id: c.id, title: c.title, createdAt: c.created_at, updatedAt: c.updated_at, messages: c.messages }));
+      ),
+    );
+    return rows.map((c) => ({ id: c.id, title: c.title, createdAt: c.created_at, updatedAt: c.updated_at, messages: c.messages }));
   }
 
-  getConversation(userId: string, id: string) {
-    const c = this.conversationRow(userId, id);
-    const messages = this.ctx.db
-      .all<{ id: string; role: 'user' | 'assistant'; content: string; actions: string | null; created_at: string }>(
-        'SELECT * FROM ai_messages WHERE conversation_id = ? ORDER BY created_at, rowid',
+  async getConversation(userId: string, id: string) {
+    const c = await this.conversationRow(userId, id);
+    const messages = await this.ctx.adb.asService((db) =>
+      db.all<{ id: string; role: 'user' | 'assistant'; content: string; actions: AgentAction[] | null; created_at: string }>(
+        'SELECT * FROM planlifedrb.ai_messages WHERE conversation_id = $1 ORDER BY created_at, id',
         [id],
-      )
-      .map((m) => ({ id: m.id, role: m.role, content: m.content, actions: parseJson<AgentAction[]>(m.actions, []), createdAt: m.created_at }));
-    return { id: c.id, title: c.title, createdAt: c.created_at, updatedAt: c.updated_at, messages };
+      ),
+    );
+    return {
+      id: c.id,
+      title: c.title,
+      createdAt: c.created_at,
+      updatedAt: c.updated_at,
+      messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, actions: (m.actions ?? []) as AgentAction[], createdAt: m.created_at })),
+    };
   }
 
-  deleteConversation(userId: string, id: string) {
-    this.conversationRow(userId, id);
-    this.ctx.db.run('DELETE FROM ai_conversations WHERE id = ?', [id]);
+  async deleteConversation(userId: string, id: string) {
+    await this.conversationRow(userId, id);
+    await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.ai_conversations WHERE id = $1', [id]));
   }
 
   // ------------------------------------------------------------ internos
 
-  private provider(userId: string): LLMProvider {
-    const r = this.row(userId);
+  private async provider(userId: string): Promise<LLMProvider> {
+    const r = await this.row(userId);
     if (!r) throw new AppError(412, 'AI_NOT_CONFIGURED', 'Configure a IA em Configurações → IA (provedor e chave de API).');
     const apiKey = r.api_key_enc ? this.decryptKey(userId, r.api_key_enc) : null;
     if (AI_PROVIDERS.find((p) => p.id === r.provider)!.requiresApiKey && !apiKey) {
@@ -223,40 +235,48 @@ export class AiService {
   }
 
   /** Histórico em texto (ações viram um resumo curto para o modelo lembrar o que já fez). */
-  private history(convId: string): ChatMessage[] {
-    const rows = this.ctx.db.all<{ role: 'user' | 'assistant'; content: string; actions: string | null }>(
-      `SELECT role, content, actions FROM (
-         SELECT role, content, actions, created_at, rowid AS rid FROM ai_messages WHERE conversation_id = ?
-         ORDER BY created_at DESC, rowid DESC LIMIT ?) ORDER BY created_at, rid`,
-      [convId, HISTORY_LIMIT],
+  private async history(convId: string): Promise<ChatMessage[]> {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ role: 'user' | 'assistant'; content: string; actions: AgentAction[] | null }>(
+        `SELECT role, content, actions FROM (
+           SELECT role, content, actions, created_at, id AS rid FROM planlifedrb.ai_messages WHERE conversation_id = $1
+           ORDER BY created_at DESC, id DESC LIMIT $2) sub ORDER BY created_at, rid`,
+        [convId, HISTORY_LIMIT],
+      ),
     );
     return rows.map((r) => {
       if (r.role === 'user') return { role: 'user', content: r.content };
-      const actions = parseJson<AgentAction[]>(r.actions, []).filter((a) => a.ok && a.mutates);
+      const actions = ((r.actions ?? []) as AgentAction[]).filter((a) => a.ok && a.mutates);
       const summary = actions.length ? `\n\n[Ações executadas: ${actions.map((a) => `${a.tool} → ${JSON.stringify(a.result).slice(0, 300)}`).join('; ')}]` : '';
       return { role: 'assistant', content: r.content + summary };
     });
   }
 
-  private createConversation(userId: string, firstMessage: string): string {
+  private async createConversation(userId: string, firstMessage: string): Promise<string> {
     const id = randomUUID();
     const now = nowIso(this.ctx);
     const title = firstMessage.replace(/\s+/g, ' ').slice(0, 60) + (firstMessage.length > 60 ? '…' : '');
-    this.ctx.db.run('INSERT INTO ai_conversations (id, user_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [id, userId, title, now, now]);
+    await this.ctx.adb.asService((db) =>
+      db.run('INSERT INTO planlifedrb.ai_conversations (id, user_id, title, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)', [id, userId, title, now]),
+    );
     return id;
   }
 
-  private conversationRow(userId: string, id: string) {
-    const c = this.ctx.db.get<{ id: string; title: string; created_at: string; updated_at: string }>(
-      'SELECT * FROM ai_conversations WHERE id = ? AND user_id = ?',
-      [id, userId],
+  private async conversationRow(userId: string, id: string) {
+    const c = await this.ctx.adb.asService((db) =>
+      db.get<{ id: string; title: string; created_at: string; updated_at: string }>(
+        'SELECT * FROM planlifedrb.ai_conversations WHERE id = $1 AND user_id = $2',
+        [id, userId],
+      ),
     );
     if (!c) throw notFound('Conversa');
     return c;
   }
 
-  private row(userId: string): SettingsRow | undefined {
-    return this.ctx.db.get<SettingsRow>('SELECT * FROM ai_settings WHERE user_id = ?', [userId]);
+  private async row(userId: string): Promise<SettingsRow | undefined> {
+    return this.ctx.adb.asService((db) =>
+      db.get<SettingsRow>('SELECT * FROM planlifedrb.ai_settings WHERE user_id = $1', [userId]),
+    );
   }
 
   private decryptKey(userId: string, enc: string): string {

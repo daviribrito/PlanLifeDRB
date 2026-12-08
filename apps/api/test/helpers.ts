@@ -40,6 +40,7 @@ export async function signTestToken(claims: JwtClaims, expiresIn = '1h'): Promis
 export class TestLoginPasswordVerifier {
   constructor(private readonly validPasswords: string[] = ['senha-forte-123']) {}
   async verify(_userId: string, _email: string, password: string): Promise<boolean> {
+    await new Promise<void>((resolve) => setImmediate(resolve));
     return this.validPasswords.includes(password);
   }
 }

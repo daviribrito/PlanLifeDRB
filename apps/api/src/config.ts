@@ -12,16 +12,19 @@ export function loadEnvFile(): void {
   if (existsSync(file)) process.loadEnvFile(file);
 }
 
-export type RegistrationMode = 'first-user' | 'open' | 'closed';
-
 export interface AppConfig {
   port: number;
   host: string;
   dbPath: string;
+  /** URL de conexão com o Postgres (Supabase). Obrigatório em produção. */
+  databaseUrl: string;
   appSecret: string;
-  corsOrigin: string | boolean;
-  registration: RegistrationMode;
-  sessionTtlDays: number;
+  /** CORS: false desabilita (padrão em produção), string define a origin permitida. */
+  corsOrigin: string | false;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  /** Chave HMAC-SHA256 (HS256 legado). Se vazia, o hook usa JWKS. */
+  supabaseJwtSecret: string;
   vaultSessionMinutes: number;
   vaultMaxAttempts: number;
   vaultLockMinutes: number;
@@ -46,15 +49,33 @@ function resolveAppSecret(dbPath: string): string {
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const env = process.env;
-  const dbPath = overrides.dbPath ?? env.DB_PATH ?? resolve(PROJECT_ROOT, 'data', 'planlife.db');
+  const databaseUrl = overrides.databaseUrl ?? env.DATABASE_URL ?? '';
+  // Em produção serverless o banco SQLite não persiste: usa :memory: para evitar
+  // erros de escrita no sistema de arquivos somente-leitura da Vercel.
+  const dbPath = overrides.dbPath ?? env.DB_PATH ?? (databaseUrl ? ':memory:' : resolve(PROJECT_ROOT, 'data', 'planlife.db'));
+
+  const supabaseUrl = overrides.supabaseUrl ?? env.SUPABASE_URL ?? '';
+  const supabaseJwtSecret = overrides.supabaseJwtSecret ?? env.SUPABASE_JWT_SECRET ?? '';
+
+  if (env.NODE_ENV === 'production') {
+    if (!supabaseUrl) throw new Error('SUPABASE_URL é obrigatória em produção');
+    if (!databaseUrl) throw new Error('DATABASE_URL é obrigatória em produção');
+    if (!env.APP_SECRET && !overrides.appSecret) throw new Error('APP_SECRET é obrigatória em produção');
+  }
+
+  // Em produção o segredo vem de env; em dev/testes, do arquivo ao lado do banco.
+  const appSecret = overrides.appSecret ?? (databaseUrl || dbPath === ':memory:' ? (env.APP_SECRET ?? randomToken(48)) : resolveAppSecret(dbPath));
+
   return {
     port: Number(env.PORT ?? 3333),
     host: env.HOST ?? '127.0.0.1',
     dbPath,
-    appSecret: overrides.appSecret ?? (dbPath === ':memory:' ? randomToken(48) : resolveAppSecret(dbPath)),
-    corsOrigin: env.CORS_ORIGIN ?? 'http://localhost:5173',
-    registration: (env.REGISTRATION as RegistrationMode) ?? 'first-user',
-    sessionTtlDays: Number(env.SESSION_TTL_DAYS ?? 30),
+    databaseUrl,
+    appSecret,
+    corsOrigin: (overrides.corsOrigin !== undefined ? overrides.corsOrigin : env.CORS_ORIGIN) ?? false,
+    supabaseUrl,
+    supabaseAnonKey: overrides.supabaseAnonKey ?? env.SUPABASE_ANON_KEY ?? '',
+    supabaseJwtSecret,
     vaultSessionMinutes: Number(env.VAULT_SESSION_MINUTES ?? 10),
     vaultMaxAttempts: Number(env.VAULT_MAX_ATTEMPTS ?? 5),
     vaultLockMinutes: Number(env.VAULT_LOCK_MINUTES ?? 15),

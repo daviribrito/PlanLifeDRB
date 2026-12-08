@@ -123,8 +123,8 @@ describe('GET /habits/weekly', () => {
   });
 
   it('isolamento: hábitos e check-ins de outro usuário nunca entram', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
-    const other = (await t.req({ method: 'POST', url: '/api/auth/register', token: null, payload: { email: 'outra@example.com', name: 'O', password: 'outra-senha-777' } })).json().token as string;
+    t = await createTestApp();
+    const { token: other } = await t.createOtherUser({ email: 'outra@example.com', name: 'O' });
     const theirs = await create({ name: 'Dela', frequencyType: 'daily', startDate: '2026-11-30' }, other);
     await check(theirs, ['2026-11-30', '2026-12-01'], other);
     const mine = await weekly('?weeks=1');
@@ -276,8 +276,8 @@ describe('hora do check-in', () => {
   });
 
   it('checkin-times: hábito de outro usuário → 404; os check-ins dele nunca entram na grade', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
-    const other = (await t.req({ method: 'POST', url: '/api/auth/register', token: null, payload: { email: 'outra@example.com', name: 'O', password: 'outra-senha-777' } })).json().token as string;
+    t = await createTestApp();
+    const { token: other } = await t.createOtherUser({ email: 'outra@example.com', name: 'O' });
     const theirs = await create({ name: 'Dela', frequencyType: 'daily', startDate: '2026-11-30' }, other);
     await check(theirs, ['2026-12-01'], other);
     expect((await get(`/api/habits/checkin-times?habitId=${theirs}`)).statusCode).toBe(404);

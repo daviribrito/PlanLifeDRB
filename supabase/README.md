@@ -9,8 +9,10 @@ supabase/
 │   ├── 20261128000001_ecossistema.sql        registro de apps, triggers em auth.users, vínculo genérico
 │   ├── 20261128000002_planlifedrb_schema.sql schema, GRANTs, perfis, RPC vincular_usuario_existente
 │   ├── 20261128000003_planlifedrb_tabelas.sql 18 tabelas de negócio + RLS em todas + endurecimento
-│   └── 20261201000001_perfis_layout_inicio.sql perfis.layout_inicio (layout do Início) + CHECK + GRANT
-└── tests/                                      36 testes (PGlite) + gerador do TESTVALIDATIONS.md
+│   ├── 20261201000001_perfis_layout_inicio.sql perfis.layout_inicio (layout do Início) + CHECK + GRANT
+│   ├── 20261201000002_vault_sessions.sql      vault_sessions (sessão do cofre serverless, PL-007) + perfis.notificacoes_geradas_em
+│   └── 20261201000003_idempotency_keys.sql    idempotency_keys (idempotência de criação, PL-016)
+└── tests/                                      45 testes (PGlite) + gerador do TESTVALIDATIONS.md
 apps/web/src/services/
 ├── authService.ts     loginPlanLife / cadastrarPlanLife (cenários A, B e C)
 └── supabaseClient.ts  createClient(..., { db: { schema: 'planlifedrb' } })
@@ -51,7 +53,7 @@ Copie `apps/web/.env.example` para `apps/web/.env.local` e preencha `VITE_SUPABA
 No SQL Editor:
 
 ```sql
-select tablename, rowsecurity from pg_tables where schemaname = 'planlifedrb';   -- 19 linhas, todas true
+select tablename, rowsecurity from pg_tables where schemaname = 'planlifedrb';   -- 21 linhas, todas true
 select slug, versao_termos_atual from ecossistema.apps;                         -- planlifedrb | 2026-11-28
 ```
 
@@ -63,7 +65,9 @@ select slug, versao_termos_atual from ecossistema.apps;                         
 | Perfil + aceite de termos criados no cadastro | trigger `ecossistema_after_insert`. Precisa ser AFTER: no BEFORE a linha de `auth.users` ainda não existe e a FK do perfil falharia |
 | `origin_app` desconhecido, termos não aceitos ou versão errada | cadastro rejeitado pela trigger |
 | Vínculo de conta existente (cenário B) | `planlifedrb.vincular_usuario_existente` → `ecossistema.vincular_app` (SECURITY DEFINER, idempotente) |
-| RLS: `auth.uid() = user_id` E `allowed_apps ? 'planlifedrb'` | as 19 tabelas, em USING e WITH CHECK |
+| RLS: `auth.uid() = user_id` E `allowed_apps ? 'planlifedrb'` | as 19 tabelas de negócio, em USING e WITH CHECK |
+| `vault_sessions` e `idempotency_keys` | REVOKE ALL from anon, authenticated + sem política — só service_role acessa |
+| `perfis.notificacoes_geradas_em` | preenchida só pelo servidor; authenticated não tem GRANT de update nesta coluna |
 | Filha apontando para pai de outro usuário | FKs compostas `(pai_id, user_id)` |
 | Cofre e chave da IA | só o servidor escreve (o cliente não pode zerar o bloqueio do cofre) |
 | Perfil | criado só por trigger/RPC; o usuário edita apenas `nome`, `fuso_horario` e `layout_inicio` |

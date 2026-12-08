@@ -284,8 +284,8 @@ describe('QA hora do check-in', () => {
   });
 
   it('isolamento: habitId de outro usuário 404 também no histórico; grade dele não vaza', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
-    const other = (await t.req({ method: 'POST', url: '/api/auth/register', token: null, payload: { email: 'outra@example.com', name: 'O', password: 'outra-senha-777' } })).json().token as string;
+    t = await createTestApp();
+    const { token: other } = await t.createOtherUser({ email: 'outra@example.com', name: 'O' });
     const theirs = (await create({ name: 'Dela', frequencyType: 'daily', startDate: '2026-11-30' }, other)).id;
     await t.req({ method: 'PUT', url: `/api/habits/${theirs}/checkins/2026-12-01`, token: other });
     expect((await get(`/api/habits/checkin-times?habitId=${theirs}`)).statusCode).toBe(404);

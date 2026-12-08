@@ -53,14 +53,7 @@ function addExpiryNotice(userId: string, type: 'vault_expired' | 'vault_expiring
 }
 
 async function registerOther() {
-  const r = await t.req({
-    method: 'POST',
-    url: '/api/auth/register',
-    token: null,
-    payload: { email: 'outra@example.com', name: 'Outra', password: 'outra-senha-forte-1' },
-  });
-  expect(r.statusCode, r.body).toBe(201);
-  return { token: r.json().token as string, userId: r.json().user.id as string };
+  return t.createOtherUser({ email: 'outra@example.com', name: 'Outra' });
 }
 
 // ======================================================================= reset
@@ -152,6 +145,7 @@ describe('POST /vault/reset — senha de login e limite de tentativas', () => {
     };
     t = await createTestApp({ loginPasswordVerifier: fake });
     await setupVault();
+    calls.length = 0; // descartar chamada do setup (assertNotLoginPassword)
     expect((await reset({ loginPassword: LOGIN, confirmation: CONFIRM })).statusCode).toBe(401); // a real não vale mais
     const ok = await reset({ loginPassword: 'aceita-pelo-fake', confirmation: CONFIRM });
     expect(ok.statusCode, ok.body).toBe(200);
@@ -164,7 +158,7 @@ describe('POST /vault/reset — senha de login e limite de tentativas', () => {
 
 describe('POST /vault/reset — efeitos', () => {
   it('apaga só o Cofre do usuário, revoga a sessão, grava aviso e responde o status zerado', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
+    t = await createTestApp();
     const mine = await setupVault();
     await addEntry(mine.vaultToken, 'Banco');
     await addEntry(mine.vaultToken, 'Email');

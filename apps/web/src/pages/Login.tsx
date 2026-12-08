@@ -1,46 +1,64 @@
-import { useEffect, useState } from 'react';
-import { api, auth, errorMessage } from '../api/client';
+import { useState } from 'react';
+import { auth } from '../api/client';
 import { Rings } from '../components/Rings';
 import { Backdrop } from '../components/Shell';
-import { type AuthStatus, entryScreen } from '../lib/login-entry';
+import { ECOSYSTEM_NOTICE, MESSAGES } from '../services/authService';
+import { cadastrarPlanLife, loginPlanLife } from '../services/supabaseClient';
 
-/** Entrada: faz login; cria a conta no primeiro acesso ou quando o cadastro está aberto. */
+/** Entrada: faz login ou cria conta usando autenticação Supabase. */
 export function LoginPage() {
-  const [status, setStatus] = useState<AuthStatus | null>(null);
-  const [mode, setMode] = useState<'login' | 'register' | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [form, setForm] = useState({ name: '', email: '', password: '', termos: false });
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [showEcosystem, setShowEcosystem] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    api<AuthStatus>('/auth/status')
-      .then((s) => {
-        setStatus(s);
-        setMode(entryScreen(s).start);
-      })
-      .catch(() => setMode('login'));
-  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    setInfo('');
+    setShowEcosystem(false);
     try {
-      const body =
-        mode === 'register'
-          ? { ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo' }
-          : { email: form.email, password: form.password };
-      const res = await api<{ token: string }>(mode === 'register' ? '/auth/register' : '/auth/login', { body });
-      auth.set(res.token);
-    } catch (err) {
-      setError(errorMessage(err));
+      if (mode === 'login') {
+        const result = await loginPlanLife(form.email, form.password);
+        if (result.ok && result.session) {
+          auth.set(result.session.access_token);
+        } else {
+          setError(result.message);
+          if (result.showEcosystemBanner) setShowEcosystem(true);
+        }
+      } else {
+        const result = await cadastrarPlanLife({
+          nome: form.name,
+          email: form.email,
+          password: form.password,
+          aceitouTermos: form.termos,
+        });
+        if (result.ok && result.session) {
+          auth.set(result.session.access_token);
+        } else if (result.code === 'SIGNUP_PENDING_CONFIRMATION') {
+          setInfo(result.message);
+        } else {
+          setError(result.message);
+          if (result.showEcosystemBanner) setShowEcosystem(true);
+        }
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  const { canSwitch, text } = entryScreen(status, mode);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm({ ...form, [k]: k === 'termos' ? (e.target as HTMLInputElement).checked : e.target.value });
+
+  const switchMode = () => {
+    setMode(mode === 'login' ? 'register' : 'login');
+    setError('');
+    setInfo('');
+    setShowEcosystem(false);
+  };
 
   return (
     <main className="login">
@@ -68,7 +86,14 @@ export function LoginPage() {
             PlanLife<strong>DRB</strong>
           </span>
         </h1>
-        <p className="secondary">{text}</p>
+        <p className="secondary">
+          {mode === 'register' ? MESSAGES.SIGNUP_OK.replace('Bem-vindo ao PlanLifeDRB!', 'Crie sua conta para começar.') : 'Sua rotina, hábitos, finanças e senhas em um só lugar.'}
+        </p>
+        {showEcosystem && (
+          <p className="form-info" role="note" style={{ fontSize: '0.8rem', opacity: 0.75, marginTop: 8 }}>
+            {ECOSYSTEM_NOTICE}
+          </p>
+        )}
         <div className="form" style={{ marginTop: 24 }}>
           {mode === 'register' && (
             <label className="field">
@@ -92,15 +117,20 @@ export function LoginPage() {
             />
             {mode === 'register' && <span className="hint">Mínimo de 8 caracteres.</span>}
           </label>
+          {mode === 'register' && (
+            <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <input type="checkbox" checked={form.termos} onChange={set('termos')} required />
+              <span style={{ fontSize: '0.85rem' }}>Aceito os Termos de Uso do PlanLifeDRB</span>
+            </label>
+          )}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="btn primary lg block" disabled={busy || !mode}>
+          {info && <p className="form-info" role="status">{info}</p>}
+          <button className="btn primary lg block" disabled={busy}>
             {busy ? <span className="spinner" /> : mode === 'register' ? 'Criar conta' : 'Entrar'}
           </button>
-          {canSwitch && (
-            <button type="button" className="btn plain sm touch" disabled={busy} onClick={() => (setMode(mode === 'register' ? 'login' : 'register'), setError(''))}>
-              {mode === 'register' ? 'Já tenho conta' : 'Criar conta'}
-            </button>
-          )}
+          <button type="button" className="btn plain sm touch" disabled={busy} onClick={switchMode}>
+            {mode === 'register' ? 'Já tenho conta' : 'Criar conta'}
+          </button>
         </div>
       </form>
     </main>

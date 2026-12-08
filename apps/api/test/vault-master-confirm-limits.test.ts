@@ -7,12 +7,10 @@ import { createTestApp, type TestApp } from './helpers.js';
 let t: TestApp;
 afterEach(async () => t?.close());
 
-const LOGIN = 'senha-forte-123'; // do helper
 const MASTER = 'minha palavra mestre super longa';
 const WRONG = 'errada errada errada';
 const post = (url: string, payload: object, headers: Record<string, string> = {}) => t.req({ method: 'POST', url: `/api/vault${url}`, payload, headers });
 const code = (secret: string) => totp(secret, t.clock.now().getTime());
-const login = (password: string) => t.req({ method: 'POST', url: '/api/auth/login', token: null, payload: { email: 'davi@example.com', password } });
 const cfg = () => t.ctx.db.get<{ failed_attempts: number; locked_until: string | null; wrapped_dek: string }>('SELECT * FROM vault_config')!;
 const sorted = (rs: { statusCode: number }[]) => rs.map((r) => r.statusCode).sort();
 
@@ -58,43 +56,13 @@ it('/master: duas trocas simultâneas com o mesmo código → só uma vale; a ou
   expect((await post('/unlock', { masterPassword: winner, totpCode: code(secret) })).statusCode).toBe(200);
 }, 60_000);
 
-it('/master legítima: troca, conta 1 no login e a palavra nova abre; abrir o Cofre não zera o limite do login', async () => {
+it('/master legítima: troca e a palavra nova abre', async () => {
   t = await createTestApp();
-  const { secret, vaultToken } = await configured(); // 1 no login
+  const { secret, vaultToken } = await configured();
   t.clock.advance(31_000);
   const r = await post('/master', { currentMasterPassword: MASTER, newMasterPassword: 'nova palavra mestre longa', totpCode: code(secret) }, { 'x-vault-token': vaultToken });
   expect(r.statusCode, r.body).toBe(200);
   await post('/lock', {});
   t.clock.advance(31_000);
   expect((await post('/unlock', { masterPassword: 'nova palavra mestre longa', totpCode: code(secret) })).statusCode).toBe(200);
-  // login: 1 (setup) + 1 (troca) + 3 = 5, mesmo depois do unlock
-  for (let i = 0; i < 3; i++) expect((await login('senha-errada-000')).statusCode).toBe(401);
-  expect((await login(LOGIN)).statusCode).toBe(429);
-}, 60_000);
-
-it('/master com o login bloqueado: credenciais erradas → 401 (sem comparar); certas → 429, e nada muda', async () => {
-  t = await createTestApp();
-  const { secret, vaultToken } = await configured();
-  for (let i = 0; i < 4; i++) await login('senha-errada-000'); // 1 (setup) + 4 = 5
-  const wrong = await post('/master', { currentMasterPassword: WRONG, newMasterPassword: LOGIN, totpCode: '123456' }, { 'x-vault-token': vaultToken });
-  expect(wrong.statusCode).toBe(429); // o limite do login é conferido antes de tudo: nem o 401 sai
-  t.clock.advance(31_000);
-  const right = await post('/master', { currentMasterPassword: MASTER, newMasterPassword: LOGIN, totpCode: code(secret) }, { 'x-vault-token': vaultToken });
-  expect(right.json()).toEqual(wrong.json());
-  expect(cfg().failed_attempts).toBe(0);
-}, 60_000);
-
-it('reset com Cofre: 12 em paralelo, uma é a senha certa → no máximo 5 avaliadas; Cofre e login bloqueados se nada foi apagado', async () => {
-  t = await createTestApp();
-  await configured();
-  t.clock.advance(16 * 60_000);
-  const rs = await Promise.all(
-    Array.from({ length: 12 }, (_, i) => post('/reset', { loginPassword: i === 3 ? LOGIN : `senha-errada-${i}`, confirmation: 'APAGAR COFRE' })),
-  );
-  expect(rs.filter((r) => r.statusCode === 200 || r.statusCode === 401).length).toBeLessThanOrEqual(5);
-  expect(rs.every((r) => [200, 401, 423, 429].includes(r.statusCode))).toBe(true);
-  if (!rs.some((r) => r.statusCode === 200)) {
-    expect(cfg().locked_until).not.toBeNull();
-    expect((await login(LOGIN)).statusCode).toBe(429);
-  }
 }, 60_000);

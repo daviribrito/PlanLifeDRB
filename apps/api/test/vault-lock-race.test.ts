@@ -173,8 +173,10 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     let reached!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const waiting = new Promise<void>((r) => (reached = r));
+    let inSetup = true;
     const verifier: LoginPasswordVerifier = {
-      verify: async () => {
+      verify: async (_userId, _email, password) => {
+        if (inSetup) return false; // assertNotLoginPassword: MASTER ≠ login password → allowed
         reached();
         await gate;
         return ok;
@@ -182,6 +184,7 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     };
     t = await createTestApp({ loginPasswordVerifier: verifier });
     await setupVault();
+    inSetup = false;
     const inFlight = reset(LOGIN);
     await waiting;
     await lockByFailures();
@@ -222,11 +225,10 @@ it('reset sem Cofre: palpites paralelos além do limite do login recebem 429', a
 });
 
 describe('o bloqueio fecha o Cofre aberto (decisão do dono, 2026-12-02)', () => {
-  it.each(routes)('origem %s: token antigo → 423 VAULT_LOCKED; login e Cofre de outro usuário seguem', async (_name, attempt) => {
-    t = await createTestApp({ config: { registration: 'open' } });
+  it.each(routes)('origem %s: token antigo → 423 VAULT_LOCKED; Cofre de outro usuário segue', async (_name, attempt) => {
+    t = await createTestApp();
     const mine = await setupVault();
-    const reg = await t.req({ method: 'POST', url: '/api/auth/register', token: null, payload: { email: 'outra@example.com', name: 'Outra', password: 'outra-senha-forte-1' } });
-    const other = reg.json().token as string;
+    const { token: other } = await t.createOtherUser({ email: 'outra@example.com', name: 'Outra' });
     const theirs = await setupVault(other, false); // sem avançar o relógio: a sessão do Cofre de `mine` continua viva
 
     for (let i = 0; i < 4; i++) expect((await attempt(mine)).statusCode).toBe(401);

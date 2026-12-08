@@ -49,15 +49,10 @@ describe('rotina: eventos', () => {
   });
 
   it('isola dados entre usuários', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
+    t = await createTestApp();
     const ev = await create({ title: 'Privado', date: '2026-12-01' });
-    const other = await t.req({
-      method: 'POST',
-      url: '/api/auth/register',
-      token: null,
-      payload: { email: 'b@example.com', name: 'B', password: 'senha-forte-123' },
-    });
-    const res = await t.req({ method: 'GET', url: `/api/routine/events/${ev.id}`, token: other.json().token });
+    const { token: otherToken } = await t.createOtherUser({ email: 'b@example.com', name: 'B' });
+    const res = await t.req({ method: 'GET', url: `/api/routine/events/${ev.id}`, token: otherToken });
     expect(res.statusCode).toBe(404);
   });
 });

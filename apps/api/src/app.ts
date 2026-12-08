@@ -4,6 +4,9 @@ import { ZodError } from 'zod';
 import { type AppConfig, loadConfig, PROJECT_ROOT } from './config.js';
 import { type AppContext, type Clock, type FetchFn, systemClock } from './context.js';
 import { Database } from './db/database.js';
+import { PGliteDatabase } from './db/pglite.js';
+import { PgDatabase } from './db/pg.js';
+import type { Database as AsyncDatabase } from './db/types.js';
 import { ambienteFromChannel, type BuildInfo, loadBuildInfo } from './lib/build-info.js';
 import { AppError, validationError } from './lib/errors.js';
 import { resolveFlags } from './lib/flags.js';
@@ -28,8 +31,10 @@ export interface BuildOptions {
   buildInfo?: BuildInfo;
   /** Destino do log (testes capturam a saída para provar que nenhum segredo vaza). */
   logStream?: { write(msg: string): void };
-  /** Verificador da senha de login usado pelo reset do Cofre (ADR 0006); padrão: SQLite. */
+  /** Verificador da senha de login usado pelo reset do Cofre (ADR 0006). */
   loginPasswordVerifier?: LoginPasswordVerifier;
+  /** Banco assíncrono (Postgres/PGlite). Se omitido, cria PgDatabase (se databaseUrl) ou PGliteDatabase. */
+  adb?: AsyncDatabase;
 }
 
 export interface BuiltApp {
@@ -41,9 +46,18 @@ export interface BuiltApp {
 
 export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   const config = loadConfig(opts.config);
+  let adb: AsyncDatabase;
+  if (opts.adb) {
+    adb = opts.adb;
+  } else if (config.databaseUrl) {
+    adb = new PgDatabase({ connectionString: config.databaseUrl });
+  } else {
+    adb = new PGliteDatabase();
+  }
   const ctx: AppContext = {
     config,
     db: new Database(config.dbPath),
+    adb,
     clock: opts.clock ?? systemClock,
     fetch: opts.fetch ?? globalThis.fetch.bind(globalThis),
   };
@@ -67,9 +81,16 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   // Flag desconhecida ou valor inválido: só aviso, nunca derruba o boot (ADR 0005 §5).
   for (const w of resolved.warnings) app.log.warn(w);
 
-  await app.register(cors, { origin: config.corsOrigin, credentials: true });
+  if (config.corsOrigin) {
+    await app.register(cors, {
+      origin: config.corsOrigin,
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+      exposedHeaders: ['Idempotency-Replayed'],
+    });
+  }
   app.decorateRequest('user', null as never);
-  app.decorateRequest('sessionToken', '');
+  app.decorateRequest('jwtClaims', null as never);
 
   app.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
@@ -95,13 +116,23 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
     status: 'ok',
     message: 'API no ar. As rotas ficam em /api/* (ex.: /api/health). O front-end ainda será construído.',
   }));
-  app.get('/api/health', async () => ({ status: 'ok', time: ctx.clock.now().toISOString() }));
+
+  app.get('/api/health', async (_req, reply) => {
+    try {
+      await ctx.adb.asService((db) => db.get('SELECT 1', []));
+    } catch (err) {
+      reply.log.error(err, 'health: db check failed');
+      return reply.code(503).send({ status: 'error', time: ctx.clock.now().toISOString() });
+    }
+    return { status: 'ok', time: ctx.clock.now().toISOString() };
+  });
+
   await app.register(publicAuthRoutes, { prefix: '/api/auth', services });
 
   // Tudo abaixo exige sessão
   await app.register(
     async (scope) => {
-      scope.addHook('onRequest', requireAuth(services));
+      scope.addHook('onRequest', requireAuth(ctx));
       await scope.register(privateAuthRoutes, { prefix: '/auth', services });
       await scope.register(routineRoutes, { prefix: '/routine', services });
       await scope.register(habitsRoutes, { prefix: '/habits', services });

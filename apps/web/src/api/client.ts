@@ -2,11 +2,13 @@
 import { isLoginSessionError } from '../lib/session-error';
 
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
-const TOKEN_KEY = 'plan.token';
 
-let sessionToken: string | null = localStorage.getItem(TOKEN_KEY);
+/** Token de sessão sincronizado com a sessão do Supabase via onAuthStateChange em main.tsx. */
+let sessionToken: string | null = null;
 /** Token do cofre fica só em memória: recarregar a página tranca o cofre. */
 let vaultToken: string | null = null;
+/** Função chamada em 401 para renovar o token; injetada em main.tsx. */
+let tokenRefresher: (() => Promise<string | null>) | null = null;
 
 const listeners = new Set<() => void>();
 export const onAuthChange = (fn: () => void) => {
@@ -22,12 +24,15 @@ export const auth = {
   },
   set(token: string | null) {
     sessionToken = token;
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
     vaultToken = null;
     listeners.forEach((l) => l());
   },
 };
+
+/** Injeta o refresher de token (chamado de main.tsx após inicializar o Supabase). */
+export function setTokenRefresher(fn: () => Promise<string | null>): void {
+  tokenRefresher = fn;
+}
 
 export const vault = {
   get token() {
@@ -57,22 +62,43 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; vault?: boolean } = {}): Promise<T> {
+async function doRequest(path: string, init: { method?: string; body?: unknown; vault?: boolean }, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
   if (init.body !== undefined) headers['content-type'] = 'application/json';
-  if (sessionToken) headers.authorization = `Bearer ${sessionToken}`;
+  if (token) headers.authorization = `Bearer ${token}`;
   if (init.vault && vaultToken) headers['x-vault-token'] = vaultToken;
+  return fetch(`${BASE}/api${path}`, {
+    method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+    headers,
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+}
 
+export async function api<T>(path: string, init: { method?: string; body?: unknown; vault?: boolean } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}/api${path}`, {
-      method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
-      headers,
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    });
+    res = await doRequest(path, init, sessionToken);
   } catch {
     throw new ApiError(0, 'NETWORK', 'Sem conexão com a API. Ela está rodando?');
   }
+
+  // Em 401, tenta renovar a sessão uma vez antes de deslogar.
+  if (res.status === 401 && tokenRefresher) {
+    try {
+      const fresh = await tokenRefresher();
+      if (fresh) {
+        auth.set(fresh);
+        try {
+          res = await doRequest(path, init, fresh);
+        } catch {
+          throw new ApiError(0, 'NETWORK', 'Sem conexão com a API. Ela está rodando?');
+        }
+      }
+    } catch {
+      // se o refresher falhar, continua com a resposta 401 original
+    }
+  }
+
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {

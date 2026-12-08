@@ -195,7 +195,7 @@ describe('cofre: entradas', () => {
   });
 
   it('alerta senhas com mais de 90 dias (status e contagem com cofre trancado)', async () => {
-    t = await createTestApp({ config: { sessionTtlDays: 365 } });
+    t = await createTestApp({ config: { vaultSessionMinutes: 365 * 24 * 60 } });
     const { vaultToken, secret } = await setupVault();
     await t.req({ method: 'POST', url: '/api/vault/entries', headers: { 'x-vault-token': vaultToken }, payload: { title: 'Antiga', password: 'x1!Abcdefgh' } });
     t.clock.advance(80 * 86_400_000);
@@ -220,15 +220,10 @@ describe('cofre: entradas', () => {
   });
 
   it('token do cofre de um usuário não abre o cofre de outro', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
+    t = await createTestApp();
     const { vaultToken } = await setupVault();
-    const other = await t.req({
-      method: 'POST',
-      url: '/api/auth/register',
-      token: null,
-      payload: { email: 'b@example.com', name: 'B', password: 'senha-forte-123' },
-    });
-    const res = await t.req({ method: 'GET', url: '/api/vault/entries', token: other.json().token, headers: { 'x-vault-token': vaultToken } });
+    const { token: otherToken } = await t.createOtherUser({ email: 'b@example.com', name: 'B' });
+    const res = await t.req({ method: 'GET', url: '/api/vault/entries', token: otherToken, headers: { 'x-vault-token': vaultToken } });
     expect(res.statusCode).toBe(423);
   });
 });

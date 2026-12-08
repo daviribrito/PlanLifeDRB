@@ -12,7 +12,6 @@ import {
   encrypt,
   encryptBuffer,
   sha256,
-  verifyPassword,
 } from '../../lib/crypto.js';
 import { diffDays } from '../../lib/dates.js';
 import { AppError, badRequest, conflict, notFound, parse } from '../../lib/errors.js';
@@ -170,13 +169,13 @@ export class VaultService {
     const existing = this.config(userId);
     if (existing?.totp_confirmed) throw conflict('Cofre já configurado');
 
-    const user = this.ctx.db.get<{ email: string; password_hash: string }>('SELECT email, password_hash FROM users WHERE id = ?', [userId])!;
+    const user = this.ctx.db.get<{ email: string }>('SELECT email FROM users WHERE id = ?', [userId])!;
     const salt = randomBytes(16);
     const throttleKey = user.email.toLowerCase();
     this.deps.loginThrottle.assertLoginAllowed(throttleKey);
     // Todo o scrypt da rota fica dentro da vaga: no máximo 5 pedidos por conta gastando CPU, somados ao login.
     const kek = await this.deps.loginThrottle.withLoginSlot(throttleKey, async () => {
-      await this.assertNotLoginPassword(userId, throttleKey, user.password_hash, masterPassword, existing);
+      await this.assertNotLoginPassword(userId, throttleKey, user.email, masterPassword, existing);
       return deriveKey(masterPassword, salt, this.kdf);
     });
     const dek = randomBytes(32);
@@ -210,8 +209,8 @@ export class VaultService {
    * contada: refazer a configuração (QR perdido, página recarregada) não bloqueia ninguém. Um palpite diferente
    * conta E substitui a pendente, então isso não serve para adivinhá-la. Chamar dentro de `withLoginSlot`.
    */
-  private async assertNotLoginPassword(userId: string, throttleKey: string, passwordHash: string, masterPassword: string, pending: ConfigRow | undefined): Promise<void> {
-    const same = await verifyPassword(masterPassword, passwordHash);
+  private async assertNotLoginPassword(userId: string, throttleKey: string, email: string, masterPassword: string, pending: ConfigRow | undefined): Promise<void> {
+    const same = await this.deps.loginVerifier.verify(userId, email, masterPassword);
     const repeated = pending !== undefined && (await this.unwrap(userId, pending, masterPassword)) !== null;
     // Reavalia depois da espera, coincida ou não, e conta no mesmo passo síncrono: setups paralelos não escapam (BUG-QA-G1).
     this.deps.loginThrottle.assertLoginAllowed(throttleKey);
@@ -375,7 +374,7 @@ export class VaultService {
     this.requireDek(userId, vaultToken);
     const data = parse(changeMasterSchema, input);
     if (!before || !before.totp_confirmed) throw locked();
-    const { email, password_hash } = this.ctx.db.get<{ email: string; password_hash: string }>('SELECT email, password_hash FROM users WHERE id = ?', [userId])!;
+    const { email } = this.ctx.db.get<{ email: string }>('SELECT email FROM users WHERE id = ?', [userId])!;
     const throttleKey = email.toLowerCase();
     this.deps.loginThrottle.assertLoginAllowed(throttleKey);
 
@@ -393,7 +392,7 @@ export class VaultService {
     const salt = randomBytes(16);
     const { loginThrottle } = this.deps;
     const kek = await loginThrottle.withLoginSlot(throttleKey, async () => {
-      const same = await verifyPassword(data.newMasterPassword, password_hash);
+      const same = await this.deps.loginVerifier.verify(userId, email, data.newMasterPassword);
       loginThrottle.assertLoginAllowed(throttleKey); // reavalia depois da espera (BUG-QA-G1)
       loginThrottle.registerLoginFailure(throttleKey); // toda comparação conta, coincida ou não
       if (same) throw badRequest('A palavra mestre não pode ser igual à senha de login');

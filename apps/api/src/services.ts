@@ -6,7 +6,7 @@ import { FinanceService } from './modules/finance/finance.service.js';
 import { HabitsService } from './modules/habits/habits.service.js';
 import { NotificationsService } from './modules/notifications/notifications.service.js';
 import { RoutineService } from './modules/routine/routine.service.js';
-import { type LoginPasswordVerifier, SqliteLoginPasswordVerifier } from './modules/vault/login-password-verifier.js';
+import { LoginRateLimiter, type LoginPasswordVerifier, SupabaseLoginPasswordVerifier } from './modules/vault/login-password-verifier.js';
 import { VaultSessionStore } from './modules/vault/vault-session.js';
 import { VaultService } from './modules/vault/vault.service.js';
 
@@ -34,8 +34,8 @@ export function createServices(ctx: AppContext, overrides: { loginPasswordVerifi
   const finance = new FinanceService(ctx);
   const vaultSessions = new VaultSessionStore(ctx.clock, ctx.config.vaultSessionMinutes * 60_000);
   const vault = new VaultService(ctx, vaultSessions, {
-    loginVerifier: overrides.loginPasswordVerifier ?? new SqliteLoginPasswordVerifier(ctx),
-    loginThrottle: auth,
+    loginVerifier: overrides.loginPasswordVerifier ?? new SupabaseLoginPasswordVerifier(ctx.config, ctx.fetch),
+    loginThrottle: new LoginRateLimiter(() => ctx.clock.now().getTime()),
   });
   const notifications = new NotificationsService(ctx, { routine, habits, finance, vault });
   const dashboard = new DashboardService(ctx, { auth, routine, habits, finance, vault, notifications });

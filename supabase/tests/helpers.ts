@@ -19,6 +19,20 @@ export async function createDb(): Promise<PGlite> {
   return db;
 }
 
+/**
+ * Postgres limpo + emulação do Supabase + migrações ATÉ (exclusive) o prefixo informado.
+ * Exemplo: createDbUpTo('20261201000003') aplica 20261201000002 mas NÃO 20261201000003.
+ */
+export async function createDbUpTo(until: string): Promise<PGlite> {
+  const db = new PGlite();
+  await db.exec(readFileSync(join(here, 'supabase-emulation.sql'), 'utf8'));
+  for (const f of readdirSync(migrationsDir).filter((x) => x.endsWith('.sql')).sort()) {
+    if (f >= until) break;
+    await db.exec(readFileSync(join(migrationsDir, f), 'utf8'));
+  }
+  return db;
+}
+
 export const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export const email = (tag = 'u') => `${tag}.${randomUUID().slice(0, 8)}@teste.dev`;
 

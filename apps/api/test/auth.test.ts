@@ -1,122 +1,98 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from './helpers.js';
+import type { JwtClaims } from '../src/db/types.js';
+import { createTestApp, signTestToken, TEST_JWT_SECRET, type TestApp } from './helpers.js';
 
 let t: TestApp;
 afterEach(async () => t?.close());
 
-describe('auth', () => {
-  it('registra o primeiro usuário e bloqueia cadastros seguintes (modo first-user)', async () => {
-    t = await createTestApp();
-    const status = await t.req({ method: 'GET', url: '/api/auth/status', token: null });
-    expect(status.json()).toEqual({ registrationOpen: false, hasUsers: true });
-
-    const res = await t.req({
-      method: 'POST',
-      url: '/api/auth/register',
-      token: null,
-      payload: { email: 'outro@example.com', name: 'Outro', password: 'senha-forte-123' },
-    });
-    expect(res.statusCode).toBe(403);
-  });
-
-  it.each([
-    ['first-user', false, true],
-    ['first-user', true, false],
-    ['open', false, true],
-    ['open', true, true],
-    ['closed', false, false],
-    ['closed', true, false],
-  ] as const)('status público: cadastro %s, com usuário %s → só dois booleanos (BUG-QA-H3)', async (registration, hasUsers, registrationOpen) => {
-    t = await createTestApp({ register: false, config: { registration: 'open' } });
-    if (hasUsers) {
-      for (const email of ['a@example.com', 'b@example.com']) {
-        await t.req({ method: 'POST', url: '/api/auth/register', token: null, payload: { email, name: 'A', password: 'senha-forte-123' } });
-      }
-    }
-    t.ctx.config.registration = registration;
-    const r = await t.req({ method: 'GET', url: '/api/auth/status', token: null });
-    expect(r.json()).toEqual({ registrationOpen, hasUsers });
-  });
-
-  it('valida dados do cadastro', async () => {
+describe('GET /api/auth/status', () => {
+  it('resposta pública sem autenticação', async () => {
     t = await createTestApp({ register: false });
-    const res = await t.req({
-      method: 'POST',
-      url: '/api/auth/register',
-      payload: { email: 'invalido', name: '', password: '123' },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.code).toBe('VALIDATION_ERROR');
+    const r = await t.req({ method: 'GET', url: '/api/auth/status', token: null });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ status: 'ok' });
   });
+});
 
-  it('faz login, acessa /me e logout invalida o token', async () => {
-    t = await createTestApp();
-    const login = await t.req({
-      method: 'POST',
-      url: '/api/auth/login',
-      token: null,
-      payload: { email: 'DAVI@example.com', password: 'senha-forte-123' },
-    });
-    expect(login.statusCode).toBe(200);
-    const token = login.json().token as string;
-
-    const me = await t.req({ method: 'GET', url: '/api/auth/me', token });
-    expect(me.json()).toMatchObject({ email: 'davi@example.com', timezone: 'America/Sao_Paulo' });
-
-    expect((await t.req({ method: 'POST', url: '/api/auth/logout', token })).statusCode).toBe(204);
-    expect((await t.req({ method: 'GET', url: '/api/auth/me', token })).statusCode).toBe(401);
-  });
-
-  it('rejeita requisições sem token e senha errada', async () => {
+describe('requireAuth — rejeições', () => {
+  it('sem token → 401 UNAUTHORIZED', async () => {
     t = await createTestApp();
     expect((await t.req({ method: 'GET', url: '/api/auth/me', token: null })).statusCode).toBe(401);
-    const bad = await t.req({
-      method: 'POST',
-      url: '/api/auth/login',
-      token: null,
-      payload: { email: 'davi@example.com', password: 'errada' },
-    });
-    expect(bad.statusCode).toBe(401);
   });
 
-  it('limita tentativas de login', async () => {
+  it('token expirado → 401', async () => {
     t = await createTestApp();
-    const attempt = () =>
-      t.req({ method: 'POST', url: '/api/auth/login', token: null, payload: { email: 'davi@example.com', password: 'errada' } });
-    for (let i = 0; i < 5; i++) expect((await attempt()).statusCode).toBe(401);
-    expect((await attempt()).statusCode).toBe(429);
-    t.clock.advance(16 * 60_000);
-    expect((await attempt()).statusCode).toBe(401);
+    const claims: JwtClaims = { sub: t.userId, email: 'davi@example.com', app_metadata: { allowed_apps: ['planlifedrb'] } };
+    const expired = await signTestToken(claims, '-1s'); // já expirou
+    expect((await t.req({ method: 'GET', url: '/api/auth/me', token: expired })).statusCode).toBe(401);
   });
 
-  it('expira sessões após o TTL', async () => {
+  it('alg:none não é aceito → 401', async () => {
     t = await createTestApp();
-    t.clock.advance(31 * 86_400_000);
-    expect((await t.req({ method: 'GET', url: '/api/auth/me' })).statusCode).toBe(401);
+    // JWT com alg:none forjado manualmente (não assina com HS256)
+    const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: t.userId, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+    const fakeJwt = `${header}.${payload}.`;
+    expect((await t.req({ method: 'GET', url: '/api/auth/me', token: fakeJwt })).statusCode).toBe(401);
   });
 
-  it('atualiza perfil e troca senha revogando outras sessões', async () => {
+  it('sem planlifedrb em allowed_apps → 403 APP_NOT_LINKED', async () => {
+    t = await createTestApp({ register: false });
+    const claims: JwtClaims = {
+      sub: crypto.randomUUID(),
+      email: 'stranger@example.com',
+      app_metadata: { allowed_apps: [] },
+    };
+    const token = await signTestToken(claims);
+    const r = await t.req({ method: 'GET', url: '/api/auth/me', token });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error.code).toBe('APP_NOT_LINKED');
+  });
+
+  it('planlifedrb em allowed_apps mas sem perfil → 403', async () => {
+    t = await createTestApp({ register: false });
+    const claims: JwtClaims = {
+      sub: crypto.randomUUID(),
+      email: 'noperfil@example.com',
+      app_metadata: { allowed_apps: ['planlifedrb'] },
+    };
+    const token = await signTestToken(claims);
+    const r = await t.req({ method: 'GET', url: '/api/auth/me', token });
+    expect(r.statusCode).toBe(403);
+  });
+});
+
+describe('GET /api/auth/me', () => {
+  it('retorna dados do perfil autenticado', async () => {
     t = await createTestApp();
-    const upd = await t.req({ method: 'PATCH', url: '/api/auth/me', payload: { name: 'Davi R.', timezone: 'Europe/Lisbon' } });
-    expect(upd.json()).toMatchObject({ name: 'Davi R.', timezone: 'Europe/Lisbon' });
-    expect((await t.req({ method: 'PATCH', url: '/api/auth/me', payload: { timezone: 'Marte/Base' } })).statusCode).toBe(400);
-
-    const other = await t.req({
-      method: 'POST',
-      url: '/api/auth/login',
-      token: null,
-      payload: { email: 'davi@example.com', password: 'senha-forte-123' },
+    const r = await t.req({ method: 'GET', url: '/api/auth/me' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({
+      id: t.userId,
+      email: 'davi@example.com',
+      name: 'Davi',
+      timezone: 'America/Sao_Paulo',
+      homeLayout: null,
     });
-    const otherToken = other.json().token as string;
+  });
+});
 
-    const pw = await t.req({
-      method: 'POST',
-      url: '/api/auth/password',
-      payload: { currentPassword: 'senha-forte-123', newPassword: 'nova-senha-456' },
-    });
-    expect(pw.statusCode).toBe(204);
-    expect((await t.req({ method: 'GET', url: '/api/auth/me', token: otherToken })).statusCode).toBe(401);
-    expect((await t.req({ method: 'GET', url: '/api/auth/me' })).statusCode).toBe(200);
+describe('PATCH /api/auth/me', () => {
+  it('atualiza nome e fuso horário', async () => {
+    t = await createTestApp();
+    const r = await t.req({ method: 'PATCH', url: '/api/auth/me', payload: { name: 'Davi R.', timezone: 'Europe/Lisbon' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ name: 'Davi R.', timezone: 'Europe/Lisbon' });
+    // GET /me reflete a mudança
+    const me = await t.req({ method: 'GET', url: '/api/auth/me' });
+    expect(me.json()).toMatchObject({ name: 'Davi R.', timezone: 'Europe/Lisbon' });
+  });
+
+  it('fuso inválido → 400', async () => {
+    t = await createTestApp();
+    const r = await t.req({ method: 'PATCH', url: '/api/auth/me', payload: { timezone: 'Marte/Base' } });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe('VALIDATION_ERROR');
   });
 });
 
@@ -134,15 +110,10 @@ describe('auth — layout da tela de Início (homeLayout)', () => {
     expect(saved.json()).toMatchObject({ homeLayout: '1:A0B5C1D4', name: 'Davi' });
     expect((await me()).json().homeLayout).toBe('1:A0B5C1D4');
 
-    // Outra "máquina" (nova sessão) vê o mesmo layout — inclusive no retorno do login.
-    const login = await t.req({
-      method: 'POST',
-      url: '/api/auth/login',
-      token: null,
-      payload: { email: 'davi@example.com', password: 'senha-forte-123' },
-    });
-    expect(login.json().user.homeLayout).toBe('1:A0B5C1D4');
-    expect((await me(login.json().token)).json().homeLayout).toBe('1:A0B5C1D4');
+    // Nova sessão do mesmo usuário vê o mesmo layout
+    const claims: JwtClaims = { sub: t.userId, email: 'davi@example.com', app_metadata: { allowed_apps: ['planlifedrb'] } };
+    const newToken = await signTestToken(claims);
+    expect((await me(newToken)).json().homeLayout).toBe('1:A0B5C1D4');
 
     expect((await patch({ homeLayout: '1:' })).json().homeLayout).toBe('1:'); // tudo oculto ≠ padrão
     expect((await patch({ homeLayout: null })).json().homeLayout).toBeNull();
@@ -169,15 +140,9 @@ describe('auth — layout da tela de Início (homeLayout)', () => {
   });
 
   it('isolamento: o layout de um usuário não afeta o de outro', async () => {
-    t = await createTestApp({ config: { registration: 'open' } });
-    const other = await t.req({
-      method: 'POST',
-      url: '/api/auth/register',
-      token: null,
-      payload: { email: 'b@example.com', name: 'B', password: 'senha-forte-123' },
-    });
-    const tokenB = other.json().token as string;
-    expect(other.json().user.homeLayout).toBeNull();
+    t = await createTestApp();
+    const { token: tokenB } = await t.createOtherUser({ email: 'b@example.com', name: 'B' });
+    expect((await me(tokenB)).json().homeLayout).toBeNull();
 
     await patch({ homeLayout: '1:A0B5' });
     await patch({ homeLayout: '1:Cf' }, tokenB);

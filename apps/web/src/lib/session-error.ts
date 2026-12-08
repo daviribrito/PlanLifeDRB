@@ -3,6 +3,6 @@ const VAULT_CREDENTIAL_CODES = new Set(['INVALID_LOGIN_PASSWORD', 'VAULT_INVALID
 
 /** A resposta indica sessão de login expirada/inválida (e, portanto, o app deve deslogar)? */
 export function isLoginSessionError(path: string, status: number, code: string): boolean {
-  if (status !== 401 || path === '/auth/login') return false;
+  if (status !== 401) return false;
   return !(path.startsWith('/vault') && VAULT_CREDENTIAL_CODES.has(code));
 }

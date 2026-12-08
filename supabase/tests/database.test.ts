@@ -22,7 +22,7 @@ describe('Estrutura e permissões', () => {
     const schemas = await db.query<{ n: string }>(`select nspname as n from pg_namespace where nspname in ('ecossistema','planlifedrb') order by 1`);
     expect(schemas.rows.map((r) => r.n)).toEqual(['ecossistema', 'planlifedrb']);
     const t = await db.query<{ c: number }>(`select count(*)::int as c from pg_tables where schemaname = 'planlifedrb'`);
-    expect(t.rows[0]!.c).toBe(19);
+    expect(t.rows[0]!.c).toBe(21);
   });
 
   it(nome('DB-02'), async () => {
@@ -31,12 +31,16 @@ describe('Estrutura e permissões', () => {
   });
 
   it(nome('DB-03'), async () => {
+    // vault_sessions e idempotency_keys são acessíveis apenas pela service_role —
+    // REVOKE ALL from anon, authenticated + sem política é a proteção intencional.
+    const serviceRoleOnly = new Set(['vault_sessions', 'idempotency_keys']);
     const tables = await db.query<{ tablename: string; rowsecurity: boolean }>(`select tablename, rowsecurity from pg_tables where schemaname = 'planlifedrb'`);
     const policies = await db.query<{ tablename: string; roles: string[] | string; qual: string; with_check: string; cmd: string }>(
       `select tablename, roles::text[] as roles, qual, with_check, cmd from pg_policies where schemaname = 'planlifedrb'`,
     );
     for (const t of tables.rows) {
       expect(t.rowsecurity, `${t.tablename} sem RLS`).toBe(true);
+      if (serviceRoleOnly.has(t.tablename)) continue;
       const p = policies.rows.find((x) => x.tablename === t.tablename);
       expect(p, `${t.tablename} sem política`).toBeTruthy();
       expect(p!.cmd).toBe('ALL');

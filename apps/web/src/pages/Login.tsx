@@ -45,6 +45,8 @@ export function LoginPage() {
           if (result.showEcosystemBanner) setShowEcosystem(true);
         }
       }
+    } catch {
+      setError(MESSAGES.ERROR);
     } finally {
       setBusy(false);
     }
@@ -87,7 +89,7 @@ export function LoginPage() {
           </span>
         </h1>
         <p className="secondary">
-          {mode === 'register' ? MESSAGES.SIGNUP_OK.replace('Bem-vindo ao PlanLifeDRB!', 'Crie sua conta para começar.') : 'Sua rotina, hábitos, finanças e senhas em um só lugar.'}
+          {mode === 'register' ? 'Crie sua conta para começar.' : 'Sua rotina, hábitos, finanças e senhas em um só lugar.'}
         </p>
         {showEcosystem && (
           <p className="form-info" role="note" style={{ fontSize: '0.8rem', opacity: 0.75, marginTop: 8 }}>

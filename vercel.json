@@ -1,5 +1,6 @@
 {
-  "buildCommand": "npm run build:web",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
   "outputDirectory": "apps/web/dist",
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index" },

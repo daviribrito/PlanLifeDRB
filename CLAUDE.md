@@ -15,8 +15,8 @@ Sistema pessoal: Início, Rotina/Agenda, Hábitos, Finanças, Cofre de Senhas (s
 ## Ambiente
 - Node é **portátil** em `.tools/node` (não há Node instalado no sistema). Em todo shell: `$env:PATH = "$PWD\.tools\node;$env:PATH"`. O terminal integrado do VSCode já faz isso (`.vscode/settings.json`).
 - Subir tudo: `.\dev.ps1` → API em http://127.0.0.1:3333, front em http://localhost:5173.
-- A pasta ainda **não** é repositório git. Decisão do dono (2026-12-01): a Vercel será ligada a um repositório GitHub
-  (build com SHA do commit, ADR 0005); preparação do repositório no PL-035.
+- Repositório GitHub: https://github.com/daviribrites/PlanLifeDRB (branch `main`, público).
+  A Vercel será ligada a ele (build com SHA do commit, ADR 0005). PL-035 concluído em 2026-12-08.
 
 ## Comandos
 - `npm test` — testes da API · `npm run typecheck`

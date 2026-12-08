@@ -32,7 +32,7 @@ const MASTER_A = 'palavra mestre numero um longa';
 const MASTER_B = 'palavra mestre numero dois longa';
 const post = (url: string, payload: object) => t.req({ method: 'POST', url, payload });
 const row = () =>
-  t.ctx.db.get<{ wrapped_dek: string; totp_confirmed: number; failed_attempts: number }>('SELECT wrapped_dek, totp_confirmed, failed_attempts FROM vault_config')!;
+  t.ctx.adb.asService((db) => db.get<{ wrapped_dek: string; totp_confirmed: boolean; failed_attempts: number }>('SELECT wrapped_dek, totp_confirmed, failed_attempts FROM planlifedrb.vault_config'));
 
 it('setup simultâneo troca a chave durante a confirmação → 409 VAULT_SETUP_CHANGED, nada confirmado, sem sessão nem códigos; a config nova confirma depois', { timeout: 90_000 }, async () => {
   t = await createTestApp();
@@ -47,8 +47,8 @@ it('setup simultâneo troca a chave durante a confirmação → 409 VAULT_SETUP_
 
   const b = await post('/api/vault/setup', { masterPassword: MASTER_B }); // troca salt, chave e segredo TOTP
   expect(b.statusCode).toBe(200);
-  const before = row();
-  expect(before.totp_confirmed).toBe(0);
+  const before = await row();
+  expect(before!.totp_confirmed).toBe(false);
 
   release();
   const c = await confirming;
@@ -56,8 +56,8 @@ it('setup simultâneo troca a chave durante a confirmação → 409 VAULT_SETUP_
   expect(c.json().error.code).toBe('VAULT_SETUP_CHANGED');
   expect(c.json().vaultToken).toBeUndefined();
   expect(c.json().recoveryCodes).toBeUndefined();
-  expect(row()).toEqual({ ...before }); // nem confirmado, nem contado como erro
-  expect(t.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM vault_recovery_codes')!.n).toBe(0);
+  expect(await row()).toEqual({ ...before }); // nem confirmado, nem contado como erro
+  expect((await t.ctx.adb.asService((db) => db.get<{ n: number }>('SELECT COUNT(*)::int AS n FROM planlifedrb.vault_recovery_codes')))!.n).toBe(0);
 
   // O fluxo recomeça com a configuração que ficou (B): confirma, grava e reabre com a palavra B.
   const ok = await post('/api/vault/setup/confirm', { masterPassword: MASTER_B, code: totp(b.json().secret, t.clock.now().getTime()) });
@@ -84,5 +84,5 @@ it('Cofre apagado (reset) durante a confirmação → 409 VAULT_SETUP_CHANGED, s
   release();
   const c = await confirming;
   expect([c.statusCode, c.json().error.code]).toEqual([409, 'VAULT_SETUP_CHANGED']);
-  expect(t.ctx.db.get('SELECT 1 FROM vault_config')).toBeUndefined();
+  expect(await t.ctx.adb.asService((db) => db.get('SELECT 1 FROM planlifedrb.vault_config'))).toBeUndefined();
 });

@@ -74,16 +74,22 @@ export class AuthService {
       values.push(userId);
       await db.run(`UPDATE planlifedrb.perfis SET ${sets.join(', ')} WHERE user_id = $${i}`, values);
     });
+    // Mantém sincronizado com SQLite para userNow/userTimezone (lib/user-time.ts é síncrono)
     if (data.timezone !== undefined) {
       this.ctx.db.run('UPDATE users SET timezone = ? WHERE id = ?', [data.timezone, userId]);
     }
     return this.getProfile(userId, email);
   }
 
-  /** Nome e fuso do usuário lidos sincronamente do SQLite (usado por buildSystemPrompt etc.). */
-  getUser(userId: string): { name: string; timezone: string } {
-    const r = this.ctx.db.get<{ name: string; timezone: string }>('SELECT name, timezone FROM users WHERE id = ?', [userId]);
-    return r ?? { name: 'usuário', timezone: 'America/Sao_Paulo' };
+  /** Nome e fuso do usuário lidos do Postgres (usado por buildSystemPrompt etc.). */
+  async getUser(userId: string): Promise<{ name: string; timezone: string }> {
+    const row = await this.ctx.adb.asService((db) =>
+      db.get<{ nome: string; fuso_horario: string }>(
+        `SELECT nome, fuso_horario FROM planlifedrb.perfis WHERE user_id = $1 AND ativo = true`,
+        [userId],
+      ),
+    );
+    return { name: row?.nome ?? 'usuário', timezone: row?.fuso_horario ?? 'America/Sao_Paulo' };
   }
 
   /** Lista user_ids ativos (usado internamente por notificações, dashboard etc.). */

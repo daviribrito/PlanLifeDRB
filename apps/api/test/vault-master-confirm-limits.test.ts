@@ -11,7 +11,7 @@ const MASTER = 'minha palavra mestre super longa';
 const WRONG = 'errada errada errada';
 const post = (url: string, payload: object, headers: Record<string, string> = {}) => t.req({ method: 'POST', url: `/api/vault${url}`, payload, headers });
 const code = (secret: string) => totp(secret, t.clock.now().getTime());
-const cfg = () => t.ctx.db.get<{ failed_attempts: number; locked_until: string | null; wrapped_dek: string }>('SELECT * FROM vault_config')!;
+const cfg = () => t.ctx.adb.asService((db) => db.get<{ failed_attempts: number; locked_until: string | null; wrapped_dek: string }>('SELECT * FROM planlifedrb.vault_config'));
 const sorted = (rs: { statusCode: number }[]) => rs.map((r) => r.statusCode).sort();
 
 async function configured() {
@@ -28,7 +28,7 @@ it('/master: 12 palpites em paralelo → 5 avaliados, 7 recusados com 423, Cofre
     Array.from({ length: 12 }, () => post('/master', { currentMasterPassword: WRONG, newMasterPassword: 'nova palavra mestre longa', totpCode: '123456' }, { 'x-vault-token': vaultToken })),
   );
   expect(sorted(rs)).toEqual([...Array<number>(5).fill(401), ...Array<number>(7).fill(423)]);
-  expect(cfg().locked_until).not.toBeNull();
+  expect((await cfg())?.locked_until).not.toBeNull();
   t.clock.advance(16 * 60_000);
   expect((await t.req({ method: 'GET', url: '/api/vault/entries', headers: { 'x-vault-token': vaultToken } })).json().error.code).toBe('VAULT_LOCKED');
 }, 60_000);
@@ -38,7 +38,7 @@ it('/setup/confirm: 12 palpites em paralelo → 5 avaliados, 7 recusados com 423
   await post('/setup', { masterPassword: MASTER });
   const rs = await Promise.all(Array.from({ length: 12 }, () => post('/setup/confirm', { masterPassword: WRONG, code: '123456' })));
   expect(sorted(rs)).toEqual([...Array<number>(5).fill(401), ...Array<number>(7).fill(423)]);
-  expect(t.ctx.db.get<{ totp_confirmed: number }>('SELECT totp_confirmed FROM vault_config')!.totp_confirmed).toBe(0);
+  expect((await t.ctx.adb.asService((db) => db.get<{ totp_confirmed: boolean }>('SELECT totp_confirmed FROM planlifedrb.vault_config')))?.totp_confirmed).toBe(false);
 }, 60_000);
 
 it('/master: duas trocas simultâneas com o mesmo código → só uma vale; a outra conta como erro', async () => {

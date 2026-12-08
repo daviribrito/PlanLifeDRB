@@ -13,11 +13,11 @@ export async function habitsRoutes(app: FastifyInstance, { services }: { service
   app.get('/weekly', async (req) => h.weekly(req.user.id, req.query));
   app.get('/checkin-times', async (req) => h.checkinTimes(req.user.id, req.query));
   app.get('/', async (req) => h.list(req.user.id, { includeArchived: (req.query as Q).archived === 'true' }));
-  app.post('/', async (req, reply) => reply.code(201).send(h.create(req.user.id, req.body)));
+  app.post('/', async (req, reply) => reply.code(201).send(await h.create(req.user.id, req.body)));
   app.get('/:id', async (req) => h.get(req.user.id, (req.params as P).id));
   app.patch('/:id', async (req) => h.update(req.user.id, (req.params as P).id, req.body));
   app.delete('/:id', async (req, reply) => {
-    h.delete(req.user.id, (req.params as P).id);
+    await h.delete(req.user.id, (req.params as P).id);
     return reply.code(204).send();
   });
   app.get('/:id/history', async (req) => {

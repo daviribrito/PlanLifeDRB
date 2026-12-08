@@ -33,11 +33,14 @@ const reset = (payload: unknown, token?: string | null) => t.req({ method: 'POST
 const regen = (vaultToken: string | undefined, payload: unknown) =>
   t.req({ method: 'POST', url: '/api/vault/recovery-codes', headers: vaultToken ? { 'x-vault-token': vaultToken } : {}, payload: payload as object });
 
-const count = (table: string, userId = t.userId) => t.ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, [userId])!.n;
+const count = (table: string, userId = t.userId) =>
+  t.ctx.adb.asService((db) => db.get<{ n: number }>(`SELECT COUNT(*)::int AS n FROM planlifedrb.${table} WHERE user_id = $1`, [userId])).then((r) => r!.n);
 const securityNotices = (userId = t.userId) =>
-  t.ctx.db.all<{ title: string; body: string; link: string; severity: string; dedupe_key: string }>(
-    "SELECT * FROM notifications WHERE user_id = ? AND type = 'vault_security' ORDER BY created_at",
-    [userId],
+  t.ctx.adb.asService((db) =>
+    db.all<{ title: string; body: string; link: string; severity: string; dedupe_key: string }>(
+      "SELECT title, body, link, severity, dedupe_key FROM planlifedrb.notifications WHERE user_id = $1 AND type = 'vault_security' ORDER BY created_at",
+      [userId],
+    ),
   );
 
 async function addEntry(vaultToken: string, title = 'GitHub') {
@@ -45,10 +48,12 @@ async function addEntry(vaultToken: string, title = 'GitHub') {
   expect(r.statusCode, r.body).toBe(201);
 }
 
-function addExpiryNotice(userId: string, type: 'vault_expired' | 'vault_expiring', key: string) {
-  t.ctx.db.run(
-    `INSERT INTO notifications (id, user_id, type, title, severity, dedupe_key, created_at) VALUES (?, ?, ?, 'x', 'critical', ?, ?)`,
-    [`${userId}-${key}`, userId, type, key, t.clock.now().toISOString()],
+async function addExpiryNotice(userId: string, type: 'vault_expired' | 'vault_expiring', key: string) {
+  await t.ctx.adb.asService((db) =>
+    db.run(
+      `INSERT INTO planlifedrb.notifications (id, user_id, type, title, severity, dedupe_key, created_at) VALUES (gen_random_uuid(), $1, $2, 'x', 'critical', $3, $4)`,
+      [userId, type, key, t.clock.now().toISOString()],
+    ),
   );
 }
 
@@ -75,8 +80,8 @@ describe('POST /vault/reset — validação', () => {
     const r = await reset(payload);
     expect(r.statusCode).toBe(400);
     expect(r.json().error.code).toBe('VALIDATION_ERROR');
-    expect(count('vault_entries')).toBe(1);
-    expect(count('vault_config')).toBe(1);
+    expect(await count('vault_entries')).toBe(1);
+    expect(await count('vault_config')).toBe(1);
   });
 
   it('exige login (sem token → 401)', async () => {
@@ -93,9 +98,9 @@ describe('POST /vault/reset — senha de login e limite de tentativas', () => {
     const r = await reset({ loginPassword: 'senha-errada-000', confirmation: CONFIRM });
     expect(r.statusCode).toBe(401);
     expect(r.json().error).toMatchObject({ code: 'INVALID_LOGIN_PASSWORD', details: { attemptsLeft: 4, lockedUntil: null } });
-    expect([count('vault_entries'), count('vault_recovery_codes'), count('vault_config')]).toEqual([1, 8, 1]);
-    expect(t.ctx.db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM vault_config WHERE user_id = ?', [t.userId])!.failed_attempts).toBe(1);
-    expect(securityNotices()).toHaveLength(0);
+    expect(await Promise.all([count('vault_entries'), count('vault_recovery_codes'), count('vault_config')])).toEqual([1, 8, 1]);
+    expect((await t.ctx.adb.asService((db) => db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM planlifedrb.vault_config WHERE user_id = $1', [t.userId])))!.failed_attempts).toBe(1);
+    expect(await securityNotices()).toHaveLength(0);
     // a sessão do Cofre continua viva
     expect((await t.req({ method: 'GET', url: '/api/vault/entries', headers: { 'x-vault-token': vaultToken } })).statusCode).toBe(200);
   });
@@ -108,20 +113,20 @@ describe('POST /vault/reset — senha de login e limite de tentativas', () => {
       expect((await t.req({ method: 'POST', url: '/api/vault/unlock', payload: { masterPassword: 'errada errada errada', totpCode: '123456' } })).statusCode).toBe(401);
     }
     for (let i = 0; i < 3; i++) expect((await reset({ loginPassword: 'senha-errada-000', confirmation: CONFIRM })).statusCode).toBe(401);
-    const cfg = t.ctx.db.get<{ locked_until: string | null }>('SELECT locked_until FROM vault_config WHERE user_id = ?', [t.userId])!;
+    const cfg = (await t.ctx.adb.asService((db) => db.get<{ locked_until: string | null }>('SELECT locked_until FROM planlifedrb.vault_config WHERE user_id = $1', [t.userId])))!;
     expect(cfg.locked_until).not.toBeNull();
 
     const blocked = await reset({ loginPassword: LOGIN, confirmation: CONFIRM });
     expect(blocked.statusCode).toBe(423);
     expect(blocked.json().error).toMatchObject({ code: 'VAULT_TEMP_LOCKED', details: { lockedUntil: cfg.locked_until } });
     expect((await t.req({ method: 'POST', url: '/api/vault/unlock', payload: { masterPassword: MASTER, totpCode: nextCode(secret) } })).statusCode).toBe(423);
-    expect(count('vault_config')).toBe(1);
+    expect(await count('vault_config')).toBe(1);
 
     t.clock.advance(14 * 60_000);
     expect((await reset({ loginPassword: LOGIN, confirmation: CONFIRM })).statusCode).toBe(423);
     t.clock.advance(2 * 60_000); // passou dos 15 min
     expect((await reset({ loginPassword: LOGIN, confirmation: CONFIRM })).statusCode).toBe(200);
-    expect(count('vault_config')).toBe(0);
+    expect(await count('vault_config')).toBe(0);
   });
 
   it('sem Cofre configurado: vale o limite do login (429 após 5 erros)', async () => {
@@ -162,13 +167,13 @@ describe('POST /vault/reset — efeitos', () => {
     const mine = await setupVault();
     await addEntry(mine.vaultToken, 'Banco');
     await addEntry(mine.vaultToken, 'Email');
-    addExpiryNotice(t.userId, 'vault_expired', 'a');
-    addExpiryNotice(t.userId, 'vault_expiring', 'b');
+    await addExpiryNotice(t.userId, 'vault_expired', 'a');
+    await addExpiryNotice(t.userId, 'vault_expiring', 'b');
 
     const other = await registerOther();
     const theirs = await setupVault(other.token);
     await t.req({ method: 'POST', url: '/api/vault/entries', token: other.token, headers: { 'x-vault-token': theirs.vaultToken }, payload: { title: 'Dela', password: 'abc123XYZ!' } });
-    addExpiryNotice(other.userId, 'vault_expired', 'c');
+    await addExpiryNotice(other.userId, 'vault_expired', 'c');
 
     t.clock.advance(1000);
     const r = await reset({ loginPassword: LOGIN, confirmation: CONFIRM });
@@ -186,11 +191,11 @@ describe('POST /vault/reset — efeitos', () => {
     });
 
     // meus dados sumiram
-    expect([count('vault_entries'), count('vault_recovery_codes'), count('vault_config')]).toEqual([0, 0, 0]);
-    expect(t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND type IN ('vault_expired','vault_expiring')", [t.userId])!.n).toBe(0);
+    expect(await Promise.all([count('vault_entries'), count('vault_recovery_codes'), count('vault_config')])).toEqual([0, 0, 0]);
+    expect((await t.ctx.adb.asService((db) => db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM planlifedrb.notifications WHERE user_id = $1 AND type IN ('vault_expired', 'vault_expiring')", [t.userId])))!.n).toBe(0);
 
     // aviso de auditoria
-    const notices = securityNotices();
+    const notices = await securityNotices();
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({
       body: 'Seu Cofre foi apagado. Configure uma nova palavra mestre para voltar a usar.',
@@ -208,9 +213,9 @@ describe('POST /vault/reset — efeitos', () => {
     expect((await t.req({ method: 'GET', url: '/api/auth/me' })).statusCode).toBe(200);
 
     // o Cofre da outra pessoa continua intacto e abrindo
-    expect([count('vault_entries', other.userId), count('vault_recovery_codes', other.userId), count('vault_config', other.userId)]).toEqual([1, 8, 1]);
-    expect(t.ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND type = 'vault_expired'", [other.userId])!.n).toBe(1);
-    expect(securityNotices(other.userId)).toHaveLength(0);
+    expect(await Promise.all([count('vault_entries', other.userId), count('vault_recovery_codes', other.userId), count('vault_config', other.userId)])).toEqual([1, 8, 1]);
+    expect((await t.ctx.adb.asService((db) => db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM planlifedrb.notifications WHERE user_id = $1 AND type = 'vault_expired'", [other.userId])))!.n).toBe(1);
+    expect(await securityNotices(other.userId)).toHaveLength(0);
     const list = await t.req({ method: 'GET', url: '/api/vault/entries', token: other.token, headers: { 'x-vault-token': theirs.vaultToken } });
     expect(list.statusCode).toBe(200);
     expect(list.json()[0].title).toBe('Dela');
@@ -226,7 +231,7 @@ describe('POST /vault/reset — efeitos', () => {
     const second = await reset({ loginPassword: LOGIN, confirmation: CONFIRM });
     expect(second.statusCode).toBe(200);
     expect(second.json()).toEqual(first.json());
-    expect(securityNotices()).toHaveLength(1);
+    expect(await securityNotices()).toHaveLength(1);
   });
 
   it('sem Cofre nenhum: 200 com status zerado e sem aviso (a senha ainda é verificada)', async () => {
@@ -235,7 +240,7 @@ describe('POST /vault/reset — efeitos', () => {
     const r = await reset({ loginPassword: LOGIN, confirmation: CONFIRM });
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ configured: false, unlocked: false, recoveryCodesLeft: 0 });
-    expect(securityNotices()).toHaveLength(0);
+    expect(await securityNotices()).toHaveLength(0);
   });
 
   it('apaga também um setup pendente (palavra mestre definida, 2FA não confirmado)', async () => {
@@ -243,24 +248,24 @@ describe('POST /vault/reset — efeitos', () => {
     await t.req({ method: 'POST', url: '/api/vault/setup', payload: { masterPassword: MASTER } });
     const r = await reset({ loginPassword: LOGIN, confirmation: CONFIRM });
     expect(r.json()).toMatchObject({ configured: false, pendingConfirmation: false });
-    expect(count('vault_config')).toBe(0);
+    expect(await count('vault_config')).toBe(0);
   });
 
   it('falha no meio da transação → rollback completo (nada apagado, sessão viva, sem aviso)', async () => {
     t = await createTestApp();
     const { vaultToken } = await setupVault();
     await addEntry(vaultToken);
-    const db = t.ctx.db;
-    const original = db.run.bind(db);
-    db.run = ((sql: string, params?: unknown[]) => {
-      if (sql.startsWith('DELETE FROM vault_recovery_codes')) throw new Error('falha forçada');
-      return original(sql, params);
-    }) as typeof db.run;
+    const adb = t.ctx.adb;
+    const originalRun = adb.run.bind(adb);
+    adb.run = async (sql: string, params?: Record<string, unknown> | unknown[]) => {
+      if (sql.startsWith('DELETE FROM planlifedrb.vault_recovery_codes')) throw new Error('falha forçada');
+      return originalRun(sql, params);
+    };
     const r = await reset({ loginPassword: LOGIN, confirmation: CONFIRM });
-    db.run = original;
+    adb.run = originalRun;
     expect(r.statusCode).toBe(500);
-    expect([count('vault_entries'), count('vault_recovery_codes'), count('vault_config')]).toEqual([1, 8, 1]);
-    expect(securityNotices()).toHaveLength(0);
+    expect(await Promise.all([count('vault_entries'), count('vault_recovery_codes'), count('vault_config')])).toEqual([1, 8, 1]);
+    expect(await securityNotices()).toHaveLength(0);
     expect((await t.req({ method: 'GET', url: '/api/vault/entries', headers: { 'x-vault-token': vaultToken } })).statusCode).toBe(200);
   });
 
@@ -310,7 +315,7 @@ describe('POST /vault/recovery-codes — acesso e validação', () => {
     const { vaultToken } = await setupVault();
     const r = await regen(vaultToken, payload);
     expect(r.statusCode).toBe(400);
-    expect(count('vault_recovery_codes')).toBe(8);
+    expect(await count('vault_recovery_codes')).toBe(8);
   });
 });
 
@@ -333,18 +338,18 @@ describe('POST /vault/recovery-codes — regeneração', () => {
     for (const c of body.recoveryCodes) expect(c).toMatch(CODE_FORMAT);
     expect(new Set(body.recoveryCodes).size).toBe(8);
     expect(r.headers['cache-control']).toBe('no-store');
-    expect(count('vault_recovery_codes')).toBe(8); // usados e não usados foram apagados
+    expect(await count('vault_recovery_codes')).toBe(8); // usados e não usados foram apagados
 
     // TOTP aceito atualiza last_totp_step
     const step = Math.floor(t.clock.now().getTime() / 30_000);
-    expect(t.ctx.db.get<{ last_totp_step: number }>('SELECT last_totp_step FROM vault_config WHERE user_id = ?', [t.userId])!.last_totp_step).toBe(step);
+    expect((await t.ctx.adb.asService((db) => db.get<{ last_totp_step: number }>('SELECT last_totp_step FROM planlifedrb.vault_config WHERE user_id = $1', [t.userId])))!.last_totp_step).toBe(step);
 
     // sessão do Cofre continua aberta com o mesmo token
     expect((await t.req({ method: 'GET', url: '/api/vault/entries', headers: { 'x-vault-token': token } })).statusCode).toBe(200);
     expect((await t.req({ method: 'GET', url: '/api/vault/status', headers: { 'x-vault-token': token } })).json()).toMatchObject({ unlocked: true, recoveryCodesLeft: 8 });
 
     // aviso de auditoria
-    const notices = securityNotices();
+    const notices = await securityNotices();
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({
       body: 'Novos códigos de recuperação foram gerados; os anteriores deixaram de valer.',
@@ -378,7 +383,7 @@ describe('POST /vault/recovery-codes — regeneração', () => {
     expect(first.statusCode).toBe(200);
     const again = await regen(vaultToken, payload);
     expect(again.statusCode).toBe(401);
-    expect(securityNotices()).toHaveLength(1);
+    expect(await securityNotices()).toHaveLength(1);
     const codes = first.json().recoveryCodes as string[];
     const unlock = await t.req({ method: 'POST', url: '/api/vault/unlock', payload: { masterPassword: MASTER, recoveryCode: codes[7] } });
     expect(unlock.statusCode, unlock.body).toBe(200);
@@ -405,13 +410,13 @@ describe('POST /vault/recovery-codes — regeneração', () => {
       payload = { masterPassword: MASTER, recoveryCode: s.recoveryCodes[0]! };
     } else payload = { masterPassword: MASTER, recoveryCode: 'AAAAA-BBBBB-CCCCC-DDDDD' };
 
-    const hashesBefore = t.ctx.db.all<{ code_hash: string }>('SELECT code_hash FROM vault_recovery_codes WHERE user_id = ? ORDER BY code_hash', [t.userId]);
+    const hashesBefore = await t.ctx.adb.asService((db) => db.all<{ code_hash: string }>('SELECT code_hash FROM planlifedrb.vault_recovery_codes WHERE user_id = $1 ORDER BY code_hash', [t.userId]));
     const r = await regen(token, payload);
     expect(r.statusCode).toBe(401);
     expect(r.json().error.code).toBe('VAULT_INVALID_CREDENTIALS');
-    expect(t.ctx.db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM vault_config WHERE user_id = ?', [t.userId])!.failed_attempts).toBe(1);
-    expect(t.ctx.db.all('SELECT code_hash FROM vault_recovery_codes WHERE user_id = ? ORDER BY code_hash', [t.userId])).toEqual(hashesBefore);
-    expect(securityNotices()).toHaveLength(0);
+    expect((await t.ctx.adb.asService((db) => db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM planlifedrb.vault_config WHERE user_id = $1', [t.userId])))!.failed_attempts).toBe(1);
+    expect(await t.ctx.adb.asService((db) => db.all('SELECT code_hash FROM planlifedrb.vault_recovery_codes WHERE user_id = $1 ORDER BY code_hash', [t.userId]))).toEqual(hashesBefore);
+    expect(await securityNotices()).toHaveLength(0);
   });
 
   it('erros bloqueiam como o unlock (423 VAULT_TEMP_LOCKED) e liberam depois', async () => {
@@ -430,7 +435,7 @@ describe('POST /vault/recovery-codes — regeneração', () => {
     expect(h.statusCode).toBe(200);
     const ok = await regen(h.json().vaultToken, { masterPassword: MASTER, totpCode: nextCode(secret) });
     expect(ok.statusCode, ok.body).toBe(200);
-    expect(t.ctx.db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM vault_config WHERE user_id = ?', [t.userId])!.failed_attempts).toBe(0);
+    expect((await t.ctx.adb.asService((db) => db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM planlifedrb.vault_config WHERE user_id = $1', [t.userId])))!.failed_attempts).toBe(0);
   });
 
   it('nenhum código em claro é persistido (vault_recovery_codes nem notifications)', async () => {
@@ -438,7 +443,11 @@ describe('POST /vault/recovery-codes — regeneração', () => {
     const { secret, vaultToken } = await setupVault();
     const r = await regen(vaultToken, { masterPassword: MASTER, totpCode: nextCode(secret) });
     const codes = r.json().recoveryCodes as string[];
-    const dump = JSON.stringify([t.ctx.db.all('SELECT * FROM vault_recovery_codes'), t.ctx.db.all('SELECT * FROM notifications')]);
+    const [rcRows, notifRows] = await Promise.all([
+      t.ctx.adb.asService((db) => db.all('SELECT * FROM planlifedrb.vault_recovery_codes')),
+      t.ctx.adb.asService((db) => db.all('SELECT * FROM planlifedrb.notifications')),
+    ]);
+    const dump = JSON.stringify([rcRows, notifRows]);
     for (const c of codes) {
       expect(dump).not.toContain(c);
       expect(dump).not.toContain(c.replace(/-/g, ''));

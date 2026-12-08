@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import { nowIso } from '../../context.js';
-import { parseJson } from '../../db/database.js';
 import { DATE_RE, TIME_RE, addDays, diffDays, isValidDate, startOfWeek, timeToMinutes } from '../../lib/dates.js';
 import { badRequest, notFound, parse } from '../../lib/errors.js';
 import { userNow } from '../../lib/user-time.js';
@@ -97,8 +96,8 @@ interface EventRow {
   date: string;
   start_time: string | null;
   end_time: string | null;
-  recurrence: string | null;
-  important: number;
+  recurrence: Recurrence | null;
+  important: boolean;
   reminder_minutes: number | null;
   plan_id: string | null;
   habit_id: string | null;
@@ -114,7 +113,7 @@ interface PlanRow {
   start_date: string;
   end_date: string;
   source: string;
-  meta: string | null;
+  meta: Record<string, unknown>;
   created_at: string;
 }
 
@@ -132,7 +131,7 @@ export interface Plan {
 }
 
 type EventData = z.infer<typeof createEventSchema>;
-type HabitLink = (userId: string, habitId: string, date: string, done: boolean) => void;
+type HabitLink = (userId: string, habitId: string, date: string, done: boolean) => Promise<void> | void;
 
 function validateEventData(d: Partial<EventData> & { date: string }) {
   if (d.endTime && !d.startTime) throw badRequest('endTime exige startTime');
@@ -154,68 +153,89 @@ export class RoutineService {
 
   // ---------------------------------------------------------------- eventos
 
-  createEvent(userId: string, input: unknown, links: { planId?: string; habitId?: string } = {}): EventDefinition {
+  async createEvent(userId: string, input: unknown, links: { planId?: string; habitId?: string } = {}): Promise<EventDefinition> {
     const d = parse(createEventSchema, input);
     validateEventData(d);
     const id = randomUUID();
     const now = nowIso(this.ctx);
-    this.ctx.db.run(
-      `INSERT INTO events (id, user_id, title, description, kind, category, color, date, start_time, end_time,
-         recurrence, important, reminder_minutes, plan_id, habit_id, created_at, updated_at)
-       VALUES (@id, @userId, @title, @description, @kind, @category, @color, @date, @startTime, @endTime,
-         @recurrence, @important, @reminderMinutes, @planId, @habitId, @now, @now)`,
-      {
-        id,
-        userId,
-        title: d.title,
-        description: d.description,
-        kind: d.kind,
-        category: d.category,
-        color: d.color,
-        date: d.date,
-        startTime: d.startTime,
-        endTime: d.startTime ? d.endTime : null,
-        recurrence: d.recurrence ?? null,
-        important: d.important,
-        reminderMinutes: d.reminderMinutes,
-        planId: links.planId,
-        habitId: links.habitId,
-        now,
-      },
+    await this.ctx.adb.asService((db) =>
+      db.run(
+        `INSERT INTO planlifedrb.events (id, user_id, title, description, kind, category, color, date, start_time, end_time,
+           recurrence, important, reminder_minutes, plan_id, habit_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)`,
+        [
+          id,
+          userId,
+          d.title,
+          d.description ?? null,
+          d.kind,
+          d.category ?? null,
+          d.color ?? null,
+          d.date,
+          d.startTime ?? null,
+          d.startTime ? (d.endTime ?? null) : null,
+          d.recurrence ?? null,
+          d.important,
+          d.reminderMinutes ?? null,
+          links.planId ?? null,
+          links.habitId ?? null,
+          now,
+        ],
+      ),
     );
     return this.getEvent(userId, id);
   }
 
-  getEvent(userId: string, id: string): EventDefinition {
-    const row = this.ctx.db.get<EventRow>('SELECT * FROM events WHERE id = ? AND user_id = ?', [id, userId]);
+  async getEvent(userId: string, id: string): Promise<EventDefinition> {
+    const row = await this.ctx.adb.asService((db) =>
+      db.get<EventRow>('SELECT * FROM planlifedrb.events WHERE id = $1 AND user_id = $2', [id, userId]),
+    );
     if (!row) throw notFound('Evento');
-    return this.toDefinition(row, this.exceptionsOf([row.id]).get(row.id) ?? []);
+    return this.toDefinition(row, (await this.exceptionsOf([row.id])).get(row.id) ?? []);
   }
 
-  listEvents(userId: string, filter: { planId?: string; habitId?: string } = {}): EventDefinition[] {
-    const rows = this.ctx.db.all<EventRow>(
-      `SELECT * FROM events WHERE user_id = @userId
-         AND (@planId IS NULL OR plan_id = @planId) AND (@habitId IS NULL OR habit_id = @habitId)
-       ORDER BY date, start_time`,
-      { userId, planId: filter.planId, habitId: filter.habitId },
+  async listEvents(userId: string, filter: { planId?: string; habitId?: string } = {}): Promise<EventDefinition[]> {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<EventRow>(
+        `SELECT * FROM planlifedrb.events WHERE user_id = $1
+           AND ($2::text IS NULL OR plan_id = $2::uuid) AND ($3::text IS NULL OR habit_id = $3::uuid)
+         ORDER BY date, start_time`,
+        [userId, filter.planId ?? null, filter.habitId ?? null],
+      ),
     );
-    const ex = this.exceptionsOf(rows.map((r) => r.id));
+    const ex = await this.exceptionsOf(rows.map((r) => r.id));
     return rows.map((r) => this.toDefinition(r, ex.get(r.id) ?? []));
   }
 
-  updateEvent(userId: string, id: string, input: unknown, scopeInput: unknown = {}): EventDefinition {
+  async updateEvent(userId: string, id: string, input: unknown, scopeInput: unknown = {}): Promise<EventDefinition> {
     const patch = parse(updateEventSchema, input);
     const { scope, occurrence } = parse(scopeSchema, scopeInput);
-    const current = this.getEvent(userId, id);
+    const current = await this.getEvent(userId, id);
     const merged = this.merge(current, patch);
 
     if (scope === 'all' || !current.recurrence) {
       validateEventData(merged);
-      this.ctx.db.run(
-        `UPDATE events SET title=@title, description=@description, kind=@kind, category=@category, color=@color,
-           date=@date, start_time=@startTime, end_time=@endTime, recurrence=@recurrence, important=@important,
-           reminder_minutes=@reminderMinutes, updated_at=@now WHERE id=@id`,
-        { ...merged, endTime: merged.startTime ? merged.endTime : null, recurrence: merged.recurrence ?? null, now: nowIso(this.ctx), id },
+      await this.ctx.adb.asService((db) =>
+        db.run(
+          `UPDATE planlifedrb.events SET title=$1, description=$2, kind=$3, category=$4, color=$5,
+             date=$6, start_time=$7, end_time=$8, recurrence=$9, important=$10,
+             reminder_minutes=$11, updated_at=$12 WHERE id=$13`,
+          [
+            merged.title,
+            merged.description ?? null,
+            merged.kind,
+            merged.category ?? null,
+            merged.color ?? null,
+            merged.date,
+            merged.startTime ?? null,
+            merged.startTime ? (merged.endTime ?? null) : null,
+            merged.recurrence ?? null,
+            merged.important,
+            merged.reminderMinutes ?? null,
+            nowIso(this.ctx),
+            id,
+          ],
+        ),
       );
       return this.getEvent(userId, id);
     }
@@ -223,68 +243,81 @@ export class RoutineService {
     if (!occurrence) throw badRequest('Informe "occurrence" para editar uma ocorrência');
     this.assertOccurrence(current, occurrence);
 
-    return this.ctx.db.transaction(() => {
+    return this.ctx.adb.asService(async (_db) => {
       if (scope === 'this') {
-        this.ctx.db.run('INSERT OR IGNORE INTO event_exceptions (event_id, date) VALUES (?, ?)', [id, occurrence]);
-        const single = this.createEvent(
+        await this.ctx.adb.asService((db) =>
+          db.run('INSERT INTO planlifedrb.event_exceptions (event_id, user_id, date) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, userId, occurrence]),
+        );
+        const single = await this.createEvent(
           userId,
           { ...merged, date: patch.date ?? occurrence, recurrence: null },
           { planId: current.planId ?? undefined, habitId: current.habitId ?? undefined },
         );
-        this.moveCompletions(id, single.id, occurrence, occurrence, patch.date ?? occurrence);
+        await this.moveCompletions(userId, id, single.id, occurrence, occurrence, patch.date ?? occurrence);
         return single;
       }
       // following
       if (occurrence === current.date) return this.updateEvent(userId, id, input, { scope: 'all' });
       const newRecurrence = patch.recurrence !== undefined ? patch.recurrence : this.remainingRecurrence(current, occurrence);
-      this.truncateBefore(current, occurrence);
-      const next = this.createEvent(
+      await this.truncateBefore(current, occurrence);
+      const next = await this.createEvent(
         userId,
         { ...merged, date: patch.date ?? occurrence, recurrence: newRecurrence },
         { planId: current.planId ?? undefined, habitId: current.habitId ?? undefined },
       );
-      this.ctx.db.run('UPDATE event_completions SET event_id = ? WHERE event_id = ? AND date >= ?', [next.id, id, occurrence]);
-      this.ctx.db.run('UPDATE event_exceptions SET event_id = ? WHERE event_id = ? AND date >= ?', [next.id, id, occurrence]);
+      await this.ctx.adb.asService((db) =>
+        db.run('UPDATE planlifedrb.event_completions SET event_id = $1 WHERE event_id = $2 AND date >= $3', [next.id, id, occurrence]),
+      );
+      await this.ctx.adb.asService((db) =>
+        db.run('UPDATE planlifedrb.event_exceptions SET event_id = $1 WHERE event_id = $2 AND date >= $3', [next.id, id, occurrence]),
+      );
       return this.getEvent(userId, next.id);
     });
   }
 
-  deleteEvent(userId: string, id: string, scopeInput: unknown = {}): void {
+  async deleteEvent(userId: string, id: string, scopeInput: unknown = {}): Promise<void> {
     const { scope, occurrence } = parse(scopeSchema, scopeInput);
-    const current = this.getEvent(userId, id);
+    const current = await this.getEvent(userId, id);
     if (scope === 'all' || !current.recurrence) {
-      this.ctx.db.run('DELETE FROM events WHERE id = ?', [id]);
+      await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.events WHERE id = $1', [id]));
       return;
     }
     if (!occurrence) throw badRequest('Informe "occurrence" para excluir uma ocorrência');
     this.assertOccurrence(current, occurrence);
-    this.ctx.db.transaction(() => {
+    await this.ctx.adb.asService(async (_db) => {
       if (scope === 'this') {
-        this.ctx.db.run('INSERT OR IGNORE INTO event_exceptions (event_id, date) VALUES (?, ?)', [id, occurrence]);
-        this.ctx.db.run('DELETE FROM event_completions WHERE event_id = ? AND date = ?', [id, occurrence]);
+        await this.ctx.adb.asService((db) =>
+          db.run('INSERT INTO planlifedrb.event_exceptions (event_id, user_id, date) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, userId, occurrence]),
+        );
+        await this.ctx.adb.asService((db) =>
+          db.run('DELETE FROM planlifedrb.event_completions WHERE event_id = $1 AND date = $2', [id, occurrence]),
+        );
       } else if (occurrence <= current.date) {
-        this.ctx.db.run('DELETE FROM events WHERE id = ?', [id]);
+        await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.events WHERE id = $1', [id]));
       } else {
-        this.truncateBefore(current, occurrence);
-        this.ctx.db.run('DELETE FROM event_completions WHERE event_id = ? AND date >= ?', [id, occurrence]);
+        await this.truncateBefore(current, occurrence);
+        await this.ctx.adb.asService((db) =>
+          db.run('DELETE FROM planlifedrb.event_completions WHERE event_id = $1 AND date >= $2', [id, occurrence]),
+        );
       }
     });
   }
 
   // ---------------------------------------------------------------- visões
 
-  range(userId: string, input: unknown, filter: { planId?: string } = {}): Occurrence[] {
+  async range(userId: string, input: unknown, filter: { planId?: string } = {}): Promise<Occurrence[]> {
     const { from, to } = parse(rangeSchema, input);
-    const rows = this.ctx.db.all<EventRow>(
-      `SELECT * FROM events WHERE user_id = @userId AND date <= @to
-         AND (recurrence IS NOT NULL OR date >= @from)
-         AND (@planId IS NULL OR plan_id = @planId)`,
-      { userId, from, to, planId: filter.planId },
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<EventRow>(
+        `SELECT * FROM planlifedrb.events WHERE user_id = $1 AND date <= $2
+           AND (recurrence IS NOT NULL OR date >= $3)
+           AND ($4::text IS NULL OR plan_id = $4::uuid)`,
+        [userId, to, from, filter.planId ?? null],
+      ),
     );
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const exceptions = this.exceptionsOf(ids);
-    const completions = this.completionsOf(ids, from, to);
+    const [exceptions, completions] = await Promise.all([this.exceptionsOf(ids), this.completionsOf(ids, from, to)]);
     const out: Occurrence[] = [];
     for (const row of rows) {
       const def = this.toDefinition(row, exceptions.get(row.id) ?? []);
@@ -295,10 +328,10 @@ export class RoutineService {
     return out.sort(compareOccurrences);
   }
 
-  day(userId: string, dateInput?: string) {
+  async day(userId: string, dateInput?: string) {
     const d = dateInput ?? userNow(this.ctx, userId).date;
     parse(date, d);
-    const occurrences = this.range(userId, { from: d, to: d });
+    const occurrences = await this.range(userId, { from: d, to: d });
     const actionable = occurrences.filter((o) => o.kind !== 'event');
     return {
       date: d,
@@ -315,26 +348,24 @@ export class RoutineService {
     };
   }
 
-  week(userId: string, dateInput?: string) {
+  async week(userId: string, dateInput?: string) {
     const today = userNow(this.ctx, userId).date;
     const ref = dateInput ?? today;
     parse(date, ref);
     const weekStart = startOfWeek(ref);
     const weekEnd = addDays(weekStart, 6);
-    const all = this.range(userId, { from: weekStart, to: weekEnd });
+    const all = await this.range(userId, { from: weekStart, to: weekEnd });
     const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(weekStart, i), weekday: (i + 1) % 7, occurrences: [] as Occurrence[] }));
-    // Um passe agrupando por dia (antes: 7 filter() sobre a semana inteira). `all` já vem ordenado,
-    // então a ordem dentro de cada dia é a mesma.
     const byDate = new Map(days.map((d) => [d.date, d.occurrences]));
     for (const o of all) byDate.get(o.date)?.push(o);
     return { weekStart, weekEnd, today, days };
   }
 
   /** Ocorrências que se sobrepõem a um intervalo de horário num dia. */
-  conflicts(userId: string, d: string, startTime: string, endTime: string, ignoreEventId?: string): Occurrence[] {
+  async conflicts(userId: string, d: string, startTime: string, endTime: string, ignoreEventId?: string): Promise<Occurrence[]> {
     const s = timeToMinutes(startTime);
     const e = timeToMinutes(endTime);
-    return this.range(userId, { from: d, to: d }).filter(
+    return (await this.range(userId, { from: d, to: d })).filter(
       (o) =>
         o.eventId !== ignoreEventId &&
         o.startTime &&
@@ -346,28 +377,31 @@ export class RoutineService {
 
   // ---------------------------------------------------------------- conclusão
 
-  setCompleted(userId: string, eventId: string, occurrenceDate: string, completed: boolean): Occurrence {
+  async setCompleted(userId: string, eventId: string, occurrenceDate: string, completed: boolean): Promise<Occurrence> {
     parse(date, occurrenceDate);
-    const def = this.getEvent(userId, eventId);
+    const def = await this.getEvent(userId, eventId);
     this.assertOccurrence(def, occurrenceDate);
-    this.ctx.db.transaction(() => {
+    await this.ctx.adb.asService(async (_db) => {
       if (completed) {
-        this.ctx.db.run('INSERT OR IGNORE INTO event_completions (event_id, date, completed_at) VALUES (?, ?, ?)', [
-          eventId,
-          occurrenceDate,
-          nowIso(this.ctx),
-        ]);
+        await this.ctx.adb.asService((db) =>
+          db.run(
+            'INSERT INTO planlifedrb.event_completions (event_id, user_id, date, completed_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+            [eventId, userId, occurrenceDate, nowIso(this.ctx)],
+          ),
+        );
       } else {
-        this.ctx.db.run('DELETE FROM event_completions WHERE event_id = ? AND date = ?', [eventId, occurrenceDate]);
+        await this.ctx.adb.asService((db) =>
+          db.run('DELETE FROM planlifedrb.event_completions WHERE event_id = $1 AND date = $2', [eventId, occurrenceDate]),
+        );
       }
-      if (def.habitId && this.habitLink) this.habitLink(userId, def.habitId, occurrenceDate, completed);
+      if (def.habitId && this.habitLink) await this.habitLink(userId, def.habitId, occurrenceDate, completed);
     });
     return this.toOccurrence(def, occurrenceDate, completed);
   }
 
   // ---------------------------------------------------------------- planos
 
-  previewStudyPlan(userId: string, input: unknown): StudyPlanResult & { conflicts: { date: string; with: string[] }[] } {
+  async previewStudyPlan(userId: string, input: unknown): Promise<StudyPlanResult & { conflicts: { date: string; with: string[] }[] }> {
     const data = parse(studyPlanSchema, input);
     let result: StudyPlanResult;
     try {
@@ -377,7 +411,7 @@ export class RoutineService {
     }
     const conflicts: { date: string; with: string[] }[] = [];
     if (result.sessions.length) {
-      const existing = this.range(userId, { from: result.startDate, to: result.endDate });
+      const existing = await this.range(userId, { from: result.startDate, to: result.endDate });
       const s = timeToMinutes(data.startTime);
       const e = timeToMinutes(data.endTime);
       const byDate = new Map<string, Occurrence[]>();
@@ -396,27 +430,29 @@ export class RoutineService {
     return { ...result, conflicts };
   }
 
-  createStudyPlan(userId: string, input: unknown, source: 'manual' | 'ai' = 'manual'): { plan: Plan; preview: ReturnType<RoutineService['previewStudyPlan']> } {
+  async createStudyPlan(userId: string, input: unknown, source: 'manual' | 'ai' = 'manual'): Promise<{ plan: Plan; preview: Awaited<ReturnType<RoutineService['previewStudyPlan']>> }> {
     const data = parse(studyPlanSchema, input);
-    const preview = this.previewStudyPlan(userId, data);
+    const preview = await this.previewStudyPlan(userId, data);
     if (preview.sessions.length === 0) throw badRequest(preview.warnings[0] ?? 'Nenhuma sessão gerada');
 
     const planId = randomUUID();
-    this.ctx.db.transaction(() => {
-      this.ctx.db.run(
-        `INSERT INTO plans (id, user_id, title, description, kind, start_date, end_date, source, meta, created_at)
-         VALUES (?, ?, ?, ?, 'study', ?, ?, ?, ?, ?)`,
-        [
-          planId,
-          userId,
-          data.title,
-          data.description ?? null,
-          preview.startDate,
-          preview.endDate,
-          source,
-          JSON.stringify({ weekdays: data.weekdays, startTime: data.startTime, endTime: data.endTime, topics: data.topics.length, reviewEvery: data.reviewEvery ?? null }),
-          nowIso(this.ctx),
-        ],
+    await this.ctx.adb.asService(async (_db) => {
+      await this.ctx.adb.asService((db) =>
+        db.run(
+          `INSERT INTO planlifedrb.plans (id, user_id, title, description, kind, start_date, end_date, source, meta, created_at)
+           VALUES ($1, $2, $3, $4, 'study', $5, $6, $7, $8, $9)`,
+          [
+            planId,
+            userId,
+            data.title,
+            data.description ?? null,
+            preview.startDate,
+            preview.endDate,
+            source,
+            { weekdays: data.weekdays, startTime: data.startTime, endTime: data.endTime, topics: data.topics.length, reviewEvery: data.reviewEvery ?? null },
+            nowIso(this.ctx),
+          ],
+        ),
       );
       const common = {
         kind: 'study' as const,
@@ -428,7 +464,7 @@ export class RoutineService {
         reminderMinutes: data.reminderMinutes ?? 15,
       };
       if (preview.recurring) {
-        const ev = this.createEvent(
+        const ev = await this.createEvent(
           userId,
           {
             ...common,
@@ -440,55 +476,63 @@ export class RoutineService {
           { planId },
         );
         for (const skipped of data.skipDates) {
-          this.ctx.db.run('INSERT OR IGNORE INTO event_exceptions (event_id, date) VALUES (?, ?)', [ev.id, skipped]);
+          await this.ctx.adb.asService((db) =>
+            db.run('INSERT INTO planlifedrb.event_exceptions (event_id, user_id, date) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [ev.id, userId, skipped]),
+          );
         }
       } else {
         for (const s of preview.sessions) {
-          this.createEvent(userId, { ...common, title: s.title, description: s.description || null, date: s.date }, { planId });
+          await this.createEvent(userId, { ...common, title: s.title, description: s.description || null, date: s.date }, { planId });
         }
       }
     });
-    return { plan: this.getPlan(userId, planId), preview };
+    return { plan: await this.getPlan(userId, planId), preview };
   }
 
   /** Cria um plano genérico (usado por hábitos/IA para agrupar eventos). */
-  createPlanRecord(userId: string, p: { title: string; description?: string | null; kind: string; startDate: string; endDate: string; source: 'manual' | 'ai'; meta?: unknown }): string {
+  async createPlanRecord(userId: string, p: { title: string; description?: string | null; kind: string; startDate: string; endDate: string; source: 'manual' | 'ai'; meta?: unknown }): Promise<string> {
     const id = randomUUID();
-    this.ctx.db.run(
-      `INSERT INTO plans (id, user_id, title, description, kind, start_date, end_date, source, meta, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, userId, p.title, p.description ?? null, p.kind, p.startDate, p.endDate, p.source, JSON.stringify(p.meta ?? {}), nowIso(this.ctx)],
+    await this.ctx.adb.asService((db) =>
+      db.run(
+        `INSERT INTO planlifedrb.plans (id, user_id, title, description, kind, start_date, end_date, source, meta, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [id, userId, p.title, p.description ?? null, p.kind, p.startDate, p.endDate, p.source, p.meta ?? {}, nowIso(this.ctx)],
+      ),
     );
     return id;
   }
 
-  listPlans(userId: string): Plan[] {
-    const rows = this.ctx.db.all<PlanRow>('SELECT * FROM plans WHERE user_id = ? ORDER BY start_date DESC', [userId]);
+  async listPlans(userId: string): Promise<Plan[]> {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<PlanRow>('SELECT * FROM planlifedrb.plans WHERE user_id = $1 ORDER BY start_date DESC', [userId]),
+    );
     if (rows.length === 0) return [];
-    const today = userNow(this.ctx, userId).date; // uma vez por listagem, não uma por plano
-    return rows.map((r) => this.toPlan(userId, r, today));
+    const today = userNow(this.ctx, userId).date;
+    return Promise.all(rows.map((r) => this.toPlan(userId, r, today)));
   }
 
-  getPlan(userId: string, id: string): Plan {
-    const row = this.ctx.db.get<PlanRow>('SELECT * FROM plans WHERE id = ? AND user_id = ?', [id, userId]);
+  async getPlan(userId: string, id: string): Promise<Plan> {
+    const row = await this.ctx.adb.asService((db) =>
+      db.get<PlanRow>('SELECT * FROM planlifedrb.plans WHERE id = $1 AND user_id = $2', [id, userId]),
+    );
     if (!row) throw notFound('Plano');
     return this.toPlan(userId, row, userNow(this.ctx, userId).date);
   }
 
-  planSessions(userId: string, id: string): Occurrence[] {
-    const plan = this.getPlan(userId, id);
+  async planSessions(userId: string, id: string): Promise<Occurrence[]> {
+    const plan = await this.getPlan(userId, id);
     return this.range(userId, { from: plan.startDate, to: plan.endDate }, { planId: id });
   }
 
-  deletePlan(userId: string, id: string): void {
-    this.getPlan(userId, id);
-    this.ctx.db.run('DELETE FROM plans WHERE id = ?', [id]); // eventos caem em cascata
+  async deletePlan(userId: string, id: string): Promise<void> {
+    await this.getPlan(userId, id);
+    await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.plans WHERE id = $1', [id]));
   }
 
   // ---------------------------------------------------------------- internos
 
-  private toPlan(userId: string, r: PlanRow, today: string): Plan {
-    const sessions = this.range(userId, { from: r.start_date, to: clampRangeEnd(r.start_date, r.end_date) }, { planId: r.id });
+  private async toPlan(userId: string, r: PlanRow, today: string): Promise<Plan> {
+    const sessions = await this.range(userId, { from: r.start_date, to: clampRangeEnd(r.start_date, r.end_date) }, { planId: r.id });
     const completed = sessions.filter((s) => s.completed).length;
     return {
       id: r.id,
@@ -498,7 +542,7 @@ export class RoutineService {
       startDate: r.start_date,
       endDate: r.end_date,
       source: r.source as Plan['source'],
-      meta: parseJson(r.meta, {}),
+      meta: r.meta ?? {},
       createdAt: r.created_at,
       stats: {
         totalSessions: sessions.length,
@@ -532,10 +576,12 @@ export class RoutineService {
   }
 
   /** Encerra a série no dia anterior a `occurrence`. */
-  private truncateBefore(def: EventDefinition, occurrence: string): void {
+  private async truncateBefore(def: EventDefinition, occurrence: string): Promise<void> {
     const { count: _count, ...rest } = def.recurrence!;
     const recurrence = { ...rest, until: addDays(occurrence, -1) };
-    this.ctx.db.run('UPDATE events SET recurrence = ?, updated_at = ? WHERE id = ?', [JSON.stringify(recurrence), nowIso(this.ctx), def.id]);
+    await this.ctx.adb.asService((db) =>
+      db.run('UPDATE planlifedrb.events SET recurrence = $1, updated_at = $2 WHERE id = $3', [recurrence, nowIso(this.ctx), def.id]),
+    );
   }
 
   private remainingRecurrence(def: EventDefinition, occurrence: string): Recurrence | null {
@@ -546,34 +592,47 @@ export class RoutineService {
     return { ...r, count: Math.max(1, r.count - before) };
   }
 
-  private moveCompletions(fromId: string, toId: string, fromDate: string, toDate: string, newDate: string): void {
-    const had = this.ctx.db.get('SELECT 1 FROM event_completions WHERE event_id = ? AND date >= ? AND date <= ?', [fromId, fromDate, toDate]);
-    this.ctx.db.run('DELETE FROM event_completions WHERE event_id = ? AND date >= ? AND date <= ?', [fromId, fromDate, toDate]);
+  private async moveCompletions(userId: string, fromId: string, toId: string, fromDate: string, toDate: string, newDate: string): Promise<void> {
+    const had = await this.ctx.adb.asService((db) =>
+      db.get('SELECT 1 FROM planlifedrb.event_completions WHERE event_id = $1 AND date >= $2 AND date <= $3', [fromId, fromDate, toDate]),
+    );
+    await this.ctx.adb.asService((db) =>
+      db.run('DELETE FROM planlifedrb.event_completions WHERE event_id = $1 AND date >= $2 AND date <= $3', [fromId, fromDate, toDate]),
+    );
     if (had) {
-      this.ctx.db.run('INSERT OR IGNORE INTO event_completions (event_id, date, completed_at) VALUES (?, ?, ?)', [toId, newDate, nowIso(this.ctx)]);
+      await this.ctx.adb.asService((db) =>
+        db.run(
+          'INSERT INTO planlifedrb.event_completions (event_id, user_id, date, completed_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+          [toId, userId, newDate, nowIso(this.ctx)],
+        ),
+      );
     }
   }
 
-  private exceptionsOf(ids: string[]): Map<string, string[]> {
+  private async exceptionsOf(ids: string[]): Promise<Map<string, string[]>> {
     const map = new Map<string, string[]>();
     if (!ids.length) return map;
-    const rows = this.ctx.db.all<{ event_id: string; date: string }>(
-      `SELECT event_id, date FROM event_exceptions WHERE event_id IN (${ids.map(() => '?').join(',')})`,
-      ids,
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ event_id: string; date: string }>(
+        `SELECT event_id, date FROM planlifedrb.event_exceptions WHERE event_id = ANY($1::uuid[])`,
+        [ids],
+      ),
     );
     for (const r of rows) {
       const list = map.get(r.event_id);
-      if (list) list.push(r.date); // push em vez de [...lista, x]: O(k) em vez de O(k²) cópias
+      if (list) list.push(r.date);
       else map.set(r.event_id, [r.date]);
     }
     return map;
   }
 
-  private completionsOf(ids: string[], from: string, to: string): Set<string> {
+  private async completionsOf(ids: string[], from: string, to: string): Promise<Set<string>> {
     if (!ids.length) return new Set();
-    const rows = this.ctx.db.all<{ event_id: string; date: string }>(
-      `SELECT event_id, date FROM event_completions WHERE date >= ? AND date <= ? AND event_id IN (${ids.map(() => '?').join(',')})`,
-      [from, to, ...ids],
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ event_id: string; date: string }>(
+        `SELECT event_id, date FROM planlifedrb.event_completions WHERE date >= $1 AND date <= $2 AND event_id = ANY($3::uuid[])`,
+        [from, to, ids],
+      ),
     );
     return new Set(rows.map((r) => `${r.event_id}|${r.date}`));
   }
@@ -590,8 +649,8 @@ export class RoutineService {
       startTime: r.start_time,
       endTime: r.end_time,
       allDay: !r.start_time,
-      recurrence: parseJson<Recurrence | null>(r.recurrence, null),
-      important: r.important === 1,
+      recurrence: r.recurrence ?? null,
+      important: r.important,
       reminderMinutes: r.reminder_minutes,
       planId: r.plan_id,
       habitId: r.habit_id,

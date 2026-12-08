@@ -158,4 +158,8 @@ export class PGliteDatabase implements Database {
       return this.txStorage.run(tx as unknown as PGliteTx, () => fn(this));
     });
   }
+
+  async close(): Promise<void> {
+    await this.raw.close();
+  }
 }

@@ -46,11 +46,11 @@ export async function vaultRoutes(app: FastifyInstance, { services }: { services
     const q = req.query as Q;
     return v.listEntries(req.user.id, vt(req), { status: q.status, q: q.q });
   });
-  app.post('/entries', async (req, reply) => reply.code(201).send(v.createEntry(req.user.id, vt(req), req.body)));
+  app.post('/entries', async (req, reply) => reply.code(201).send(await v.createEntry(req.user.id, vt(req), req.body)));
   app.get('/entries/:id', async (req) => v.getEntry(req.user.id, vt(req), (req.params as P).id));
   app.patch('/entries/:id', async (req) => v.updateEntry(req.user.id, vt(req), (req.params as P).id, req.body));
   app.delete('/entries/:id', async (req, reply) => {
-    v.deleteEntry(req.user.id, vt(req), (req.params as P).id);
+    await v.deleteEntry(req.user.id, vt(req), (req.params as P).id);
     return reply.code(204).send();
   });
   app.post('/entries/:id/reveal', async (req) => v.revealPassword(req.user.id, vt(req), (req.params as P).id));

@@ -105,8 +105,8 @@ export function buildTools(s: Services): AiTool[] {
     {
       mutates: false,
       def: { name: 'get_overview', description: 'Resumo atual do usuário: agenda de hoje, hábitos, finanças, planos ativos e notificações.', parameters: obj({}) },
-      run: (userId) => {
-        const d = s.dashboard.overview(userId);
+      run: async (userId) => {
+        const d = await s.dashboard.overview(userId);
         return {
           now: d.now,
           today: d.routine.today.map(compactOcc),
@@ -126,7 +126,7 @@ export function buildTools(s: Services): AiTool[] {
         description: 'Lista as ocorrências da agenda num intervalo (máx. 366 dias). Use para verificar horários livres e obter eventId.',
         parameters: obj({ from: str(DATE), to: str(DATE) }, ['from', 'to']),
       },
-      run: (userId, a) => s.routine.range(userId, a).map(compactOcc),
+      run: async (userId, a) => (await s.routine.range(userId, a)).map(compactOcc),
     },
     {
       mutates: true,
@@ -149,8 +149,8 @@ export function buildTools(s: Services): AiTool[] {
           ['title', 'date'],
         ),
       },
-      run: (userId, a) => {
-        const e = s.routine.createEvent(userId, a);
+      run: async (userId, a) => {
+        const e = await s.routine.createEvent(userId, a);
         return { eventId: e.id, title: e.title, date: e.date, startTime: e.startTime, endTime: e.endTime, recurrence: e.recurrence };
       },
     },
@@ -175,9 +175,9 @@ export function buildTools(s: Services): AiTool[] {
           ['eventId'],
         ),
       },
-      run: (userId, a) => {
+      run: async (userId, a) => {
         const { eventId, scope, occurrence, ...patch } = a;
-        const e = s.routine.updateEvent(userId, String(eventId), patch, { scope, occurrence });
+        const e = await s.routine.updateEvent(userId, String(eventId), patch, { scope, occurrence });
         return { eventId: e.id, title: e.title, date: e.date, startTime: e.startTime, endTime: e.endTime };
       },
     },
@@ -191,8 +191,8 @@ export function buildTools(s: Services): AiTool[] {
           ['eventId'],
         ),
       },
-      run: (userId, a) => {
-        s.routine.deleteEvent(userId, String(a.eventId), { scope: a.scope, occurrence: a.occurrence });
+      run: async (userId, a) => {
+        await s.routine.deleteEvent(userId, String(a.eventId), { scope: a.scope, occurrence: a.occurrence });
         return { deleted: true };
       },
     },
@@ -206,8 +206,8 @@ export function buildTools(s: Services): AiTool[] {
           'Simula um plano de estudos/rotina por um período (dias, semanas ou meses) SEM gravar. Retorna nº de sessões, data final, conflitos com a agenda e avisos. Use antes de create_study_plan.',
         parameters: studyPlanParams,
       },
-      run: (userId, a) => {
-        const p = s.routine.previewStudyPlan(userId, toStudyInput(a));
+      run: async (userId, a) => {
+        const p = await s.routine.previewStudyPlan(userId, toStudyInput(a));
         return {
           startDate: p.startDate,
           endDate: p.endDate,
@@ -230,8 +230,8 @@ export function buildTools(s: Services): AiTool[] {
           'Cria na agenda um plano de estudos/rotina com foco por um período: distribui os tópicos do roadmap em sessões nos dias e horários escolhidos, com revisões opcionais.',
         parameters: studyPlanParams,
       },
-      run: (userId, a) => {
-        const { plan, preview } = s.routine.createStudyPlan(userId, toStudyInput(a), 'ai');
+      run: async (userId, a) => {
+        const { plan, preview } = await s.routine.createStudyPlan(userId, toStudyInput(a), 'ai');
         return {
           planId: plan.id,
           title: plan.title,
@@ -247,14 +247,14 @@ export function buildTools(s: Services): AiTool[] {
     {
       mutates: false,
       def: { name: 'list_plans', description: 'Lista os planos (estudo/rotina) com progresso.', parameters: obj({}) },
-      run: (userId) =>
-        s.routine.listPlans(userId).map((p) => ({ planId: p.id, title: p.title, startDate: p.startDate, endDate: p.endDate, progress: p.stats.progress, sessions: p.stats.totalSessions, source: p.source })),
+      run: async (userId) =>
+        (await s.routine.listPlans(userId)).map((p) => ({ planId: p.id, title: p.title, startDate: p.startDate, endDate: p.endDate, progress: p.stats.progress, sessions: p.stats.totalSessions, source: p.source })),
     },
     {
       mutates: true,
       def: { name: 'delete_plan', description: 'Exclui um plano e todas as suas sessões da agenda.', parameters: obj({ planId: str('ID do plano') }, ['planId']) },
-      run: (userId, a) => {
-        s.routine.deletePlan(userId, String(a.planId));
+      run: async (userId, a) => {
+        await s.routine.deletePlan(userId, String(a.planId));
         return { deleted: true };
       },
     },
@@ -268,8 +268,8 @@ export function buildTools(s: Services): AiTool[] {
     {
       mutates: false,
       def: { name: 'list_habits', description: 'Hábitos do usuário com status de hoje e sequência.', parameters: obj({}) },
-      run: (userId) =>
-        s.habits.list(userId).map((h) => ({ habitId: h.id, name: h.name, frequencyType: h.frequencyType, weekdays: h.weekdays, todayDone: h.today.done, streak: h.stats.currentStreak })),
+      run: async (userId) =>
+        (await s.habits.list(userId)).map((h) => ({ habitId: h.id, name: h.name, frequencyType: h.frequencyType, weekdays: h.weekdays, todayDone: h.today.done, streak: h.stats.currentStreak })),
     },
     {
       mutates: true,
@@ -288,8 +288,8 @@ export function buildTools(s: Services): AiTool[] {
           schedule: obj({ startTime: str(TIME), endTime: str(TIME), weekdays: WEEKDAYS }, ['startTime', 'endTime'], 'Bloco na agenda'),
         }),
       },
-      run: (userId, a) => {
-        const h = s.habits.create(userId, a);
+      run: async (userId, a) => {
+        const h = await s.habits.create(userId, a);
         return { habitId: h.id, name: h.name, frequencyType: h.frequencyType, weekdays: h.weekdays, scheduledInAgenda: !!h.linkedEventId };
       },
     },
@@ -300,9 +300,9 @@ export function buildTools(s: Services): AiTool[] {
         description: 'Marca um hábito como feito numa data (padrão hoje).',
         parameters: obj({ habitId: str('ID do hábito'), date: str(DATE), minutes: int('Minutos dedicados') }, ['habitId']),
       },
-      run: (userId, a) => {
+      run: async (userId, a) => {
         const date = typeof a.date === 'string' ? a.date : userNow(s.ctx, userId).date;
-        const h = s.habits.checkin(userId, String(a.habitId), date, { value: a.minutes });
+        const h = await s.habits.checkin(userId, String(a.habitId), date, { value: a.minutes });
         return { habitId: h.id, date, streak: h.stats.currentStreak };
       },
     },
@@ -311,8 +311,8 @@ export function buildTools(s: Services): AiTool[] {
     {
       mutates: false,
       def: { name: 'get_finance_summary', description: 'Resumo financeiro: saldo, mês atual, reserva de emergência, metas e alertas. Valores em reais.', parameters: obj({}) },
-      run: (userId) => {
-        const f = s.finance.summary(userId);
+      run: async (userId) => {
+        const f = await s.finance.summary(userId);
         return {
           totalBalance: centsToReais(f.totalBalanceCents),
           month: { month: f.month.month, income: centsToReais(f.month.incomeCents), expense: centsToReais(f.month.expenseCents), savingsRate: f.month.savingsRate },
@@ -332,8 +332,8 @@ export function buildTools(s: Services): AiTool[] {
           ['type', 'amount', 'category'],
         ),
       },
-      run: (userId, a) => {
-        const tx = s.finance.createTransaction(userId, { ...a, amount: undefined, amountCents: reaisToCents(a.amount), date: a.date ?? userNow(s.ctx, userId).date });
+      run: async (userId, a) => {
+        const tx = await s.finance.createTransaction(userId, { ...a, amount: undefined, amountCents: reaisToCents(a.amount), date: a.date ?? userNow(s.ctx, userId).date });
         return { transactionId: tx.id, type: tx.type, amount: centsToReais(tx.amountCents), category: tx.category, date: tx.date };
       },
     },
@@ -354,8 +354,8 @@ export function buildTools(s: Services): AiTool[] {
           ['name', 'target'],
         ),
       },
-      run: (userId, a) => {
-        const g = s.finance.createGoal(userId, {
+      run: async (userId, a) => {
+        const g = await s.finance.createGoal(userId, {
           name: a.name,
           kind: a.kind,
           targetCents: reaisToCents(a.target),
@@ -373,8 +373,8 @@ export function buildTools(s: Services): AiTool[] {
         description: 'Registra um aporte (positivo) ou retirada (negativo) numa meta. Valor em reais.',
         parameters: obj({ goalId: str('ID da meta'), amount: num('Valor em reais'), date: str(DATE), note: str('Observação') }, ['goalId', 'amount']),
       },
-      run: (userId, a) => {
-        const g = s.finance.addContribution(userId, String(a.goalId), { amountCents: reaisToCents(a.amount), date: a.date, note: a.note });
+      run: async (userId, a) => {
+        const g = await s.finance.addContribution(userId, String(a.goalId), { amountCents: reaisToCents(a.amount), date: a.date, note: a.note });
         return { goalId: g.id, saved: centsToReais(g.progress.savedCents), percent: g.progress.percent };
       },
     },
@@ -385,8 +385,8 @@ export function buildTools(s: Services): AiTool[] {
         description: 'Define o limite de gastos de uma categoria num mês. Valor em reais.',
         parameters: obj({ month: str('Mês YYYY-MM'), category: str('Categoria'), limit: num('Limite em reais') }, ['month', 'category', 'limit']),
       },
-      run: (userId, a) => {
-        const b = s.finance.upsertBudget(userId, { month: a.month, category: a.category, limitCents: reaisToCents(a.limit) });
+      run: async (userId, a) => {
+        const b = await s.finance.upsertBudget(userId, { month: a.month, category: a.category, limitCents: reaisToCents(a.limit) });
         return { category: b.category, limit: centsToReais(b.limitCents ?? 0), spent: centsToReais(b.spentCents) };
       },
     },
@@ -427,8 +427,8 @@ export async function executeTool(tools: AiTool[], userId: string, name: string,
 
 export const WEEKDAY_NAMES = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 
-export function buildSystemPrompt(s: Services, userId: string): string {
-  const user = s.auth.getUser(userId);
+export async function buildSystemPrompt(s: Services, userId: string): Promise<string> {
+  const user = await s.auth.getUser(userId);
   const now = userNow(s.ctx, userId);
   return `Você é o assistente pessoal do PlanLifeDRB, um sistema de rotina, agenda, hábitos e finanças de ${user.name}.
 Agora: ${WEEKDAY_NAMES[now.weekday]}, ${now.date} às ${now.time} (fuso ${user.timezone}). Amanhã é ${addDays(now.date, 1)}.

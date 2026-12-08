@@ -39,7 +39,7 @@ const regen = (vaultToken: string, payload: object) => post('/recovery-codes', p
 const reset = (loginPassword: string) => post('/reset', { loginPassword, confirmation: CONFIRM });
 const entries = (vaultToken: string, token?: string) => t.req({ method: 'GET', url: '/api/vault/entries', token, headers: vh(vaultToken) });
 const cfg = () =>
-  t.ctx.db.get<{ failed_attempts: number; locked_until: string | null; last_totp_step: number }>('SELECT * FROM vault_config WHERE user_id = ?', [t.userId]);
+  t.ctx.adb.asService((db) => db.get<{ failed_attempts: number; locked_until: string | null; last_totp_step: number }>('SELECT * FROM planlifedrb.vault_config WHERE user_id = $1', [t.userId]));
 
 type Res = Awaited<ReturnType<typeof unlock>>;
 const left = (rs: Res[]) =>
@@ -62,8 +62,8 @@ describe.each(routes)('palpites errados em paralelo — %s', (_name, attempt) =>
     const rs = await Promise.all(Array.from({ length: 5 }, () => attempt(s)));
     expect(rs.map((r) => r.statusCode)).toEqual([401, 401, 401, 401, 401]);
     expect(left(rs)).toEqual([4, 3, 2, 1, 0]);
-    expect(cfg()!.locked_until).not.toBeNull();
-    expect((await t.req({ method: 'GET', url: '/api/vault/status' })).json().lockedUntil).toBe(cfg()!.locked_until);
+    expect((await cfg())!.locked_until).not.toBeNull();
+    expect((await t.req({ method: 'GET', url: '/api/vault/status' })).json().lockedUntil).toBe((await cfg())!.locked_until);
     expect((await attempt(s)).json().error.code).toBe('VAULT_TEMP_LOCKED');
   });
 
@@ -77,11 +77,11 @@ describe.each(routes)('palpites errados em paralelo — %s', (_name, attempt) =>
     const blocked = rs.filter((r) => r.statusCode === refused);
     expect(blocked).toHaveLength(7);
     for (const r of blocked) {
-      if (refused === 423) expect(r.json().error).toMatchObject({ code: 'VAULT_TEMP_LOCKED', details: { lockedUntil: cfg()!.locked_until } });
+      if (refused === 423) expect(r.json().error).toMatchObject({ code: 'VAULT_TEMP_LOCKED', details: { lockedUntil: (await cfg())!.locked_until } });
       else expect(r.json().error.code).toBe('TOO_MANY_REQUESTS');
     }
-    expect(cfg()).toMatchObject({ failed_attempts: 0 });
-    expect(cfg()!.locked_until).not.toBeNull();
+    expect((await cfg())).toMatchObject({ failed_attempts: 0 });
+    expect((await cfg())!.locked_until).not.toBeNull();
   });
 });
 
@@ -90,7 +90,7 @@ it('as três rotas em paralelo somam no mesmo contador', async () => {
   const s = await setupVault();
   const rs = await Promise.all([...routes, ...routes].slice(0, 5).map(([, attempt]) => attempt(s)));
   expect(left(rs)).toEqual([4, 3, 2, 1, 0]);
-  expect(cfg()!.locked_until).not.toBeNull();
+  expect((await cfg())!.locked_until).not.toBeNull();
 });
 
 /** Segura o próximo `unwrap` (espera do scrypt) até `release()`, já com o resultado pronto. */
@@ -123,12 +123,12 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     const inFlight = unlock({ masterPassword: MASTER, recoveryCode: recoveryCodes[0] });
     await hold.waiting;
     await lockByFailures();
-    const until = cfg()!.locked_until;
+    const until = (await cfg())!.locked_until;
     hold.release();
     const r = await inFlight;
     expect(r.statusCode).toBe(423);
     expect(r.json().error).toMatchObject({ code: 'VAULT_TEMP_LOCKED', details: { lockedUntil: until } });
-    expect(cfg()!.locked_until).toBe(until);
+    expect((await cfg())!.locked_until).toBe(until);
     expect((await t.req({ method: 'GET', url: '/api/vault/status' })).json().recoveryCodesLeft).toBe(8);
   });
 
@@ -139,10 +139,10 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     const inFlight = regen(vaultToken, { masterPassword: MASTER, totpCode: nextCode(secret) });
     await hold.waiting;
     await lockByFailures();
-    const until = cfg()!.locked_until;
+    const until = (await cfg())!.locked_until;
     hold.release();
     expect((await inFlight).json().error.code).toBe('VAULT_TEMP_LOCKED');
-    expect(cfg()!.locked_until).toBe(until);
+    expect((await cfg())!.locked_until).toBe(until);
     t.clock.advance(16 * 60_000);
     expect((await unlock({ masterPassword: MASTER, recoveryCode: recoveryCodes[0] })).statusCode).toBe(200);
   });
@@ -154,12 +154,12 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     const inFlight = post('/master', { currentMasterPassword: MASTER, newMasterPassword: 'outra palavra mestre longa', totpCode: nextCode(secret) }, vh(vaultToken));
     await hold.waiting;
     await lockByFailures();
-    const until = cfg()!.locked_until;
+    const until = (await cfg())!.locked_until;
     hold.release();
     // Como em recovery-codes, o bloqueio é conferido antes do token (PL-038): 423 com o horário.
     const r = await inFlight;
     expect(r.json().error).toMatchObject({ code: 'VAULT_TEMP_LOCKED', details: { lockedUntil: until } });
-    expect(cfg()!.locked_until).toBe(until);
+    expect((await cfg())!.locked_until).toBe(until);
     t.clock.advance(16 * 60_000);
     expect((await entries(vaultToken)).json().error.code).toBe('VAULT_LOCKED'); // o token antigo não voltou
     expect((await unlock({ masterPassword: MASTER, totpCode: nextCode(secret) })).statusCode).toBe(200);
@@ -188,12 +188,12 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     const inFlight = reset(LOGIN);
     await waiting;
     await lockByFailures();
-    const until = cfg()!.locked_until;
+    const until = (await cfg())!.locked_until;
     release();
     const r = await inFlight;
     expect(r.statusCode).toBe(423);
     expect(r.json().error.code).toBe('VAULT_TEMP_LOCKED');
-    expect(cfg()).toMatchObject({ locked_until: until, failed_attempts: 0 });
+    expect((await cfg())).toMatchObject({ locked_until: until, failed_attempts: 0 });
   });
 
   it('bloqueio vencido não atrapalha: o erro seguinte volta a contar do 1', async () => {
@@ -203,7 +203,7 @@ describe('pedido em voo quando o bloqueio é gravado', () => {
     t.clock.advance(16 * 60_000);
     const r = await unlock({ masterPassword: WRONG, totpCode: '123456' });
     expect(r.json().error.details).toEqual({ attemptsLeft: 4, lockedUntil: null });
-    expect(cfg()).toMatchObject({ failed_attempts: 1, locked_until: null });
+    expect((await cfg())).toMatchObject({ failed_attempts: 1, locked_until: null });
   });
 
   it('unlock em voo durante um reset → 423, sem sessão para o Cofre apagado', async () => {

@@ -153,6 +153,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   app.addHook('onClose', async () => {
     services.notifications.stopScheduler();
     ctx.db.close();
+    await ctx.adb.close?.();
   });
   return { app, services, ctx, release };
 }

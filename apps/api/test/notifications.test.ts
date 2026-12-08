@@ -49,9 +49,11 @@ describe('notificações', () => {
   it('alerta crítico de senhas vencidas no cofre', async () => {
     t = await createTestApp();
     // insere direto uma entrada antiga (metadados bastam para o alerta)
-    t.ctx.db.run(
-      `INSERT INTO vault_entries (id, user_id, data_enc, created_at, password_changed_at, updated_at) VALUES ('e1', ?, 'x', ?, ?, ?)`,
-      [t.userId, '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z'],
+    await t.ctx.adb.asService((db) =>
+      db.run(
+        `INSERT INTO planlifedrb.vault_entries (id, user_id, data_enc, created_at, password_changed_at, updated_at) VALUES ($1, $2, 'x', $3, $4, $5)`,
+        ['00000000-0000-0000-0000-000000000001', t.userId, '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z'],
+      ),
     );
     await refresh();
     const [n] = await list();

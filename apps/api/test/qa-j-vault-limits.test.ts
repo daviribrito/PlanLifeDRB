@@ -56,7 +56,7 @@ describe('PL-036 (QA independente) — /vault/setup', () => {
     const evaluated = rs.filter((r) => r.statusCode !== 429);
     expect(evaluated.length).toBeLessThanOrEqual(5);
     expect(rs.every((r) => [200, 400, 429].includes(r.statusCode))).toBe(true);
-    expect(t.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM vault_config')!.n).toBeLessThanOrEqual(1);
+    expect((await t.ctx.adb.asService((db) => db.get<{ n: number }>('SELECT COUNT(*)::int AS n FROM planlifedrb.vault_config')))!.n).toBeLessThanOrEqual(1);
   }, SLOW);
 
   it('refazer a configuração (mesma palavra pendente) e confirmar não zera nem devolve vagas', async () => {
@@ -119,7 +119,7 @@ describe('PL-036 (QA independente) — /vault/setup', () => {
 
 describe('PL-037 (corrigido) — reset conta no limite do cofre', () => {
   const resetWith = (loginPassword: string) => post('/api/vault/reset', { loginPassword, confirmation: 'APAGAR COFRE' });
-  const vaultRows = () => t.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM vault_config')!.n;
+  const vaultRows = () => t.ctx.adb.asService((db) => db.get<{ n: number }>('SELECT COUNT(*)::int AS n FROM planlifedrb.vault_config')).then((r) => r!.n);
 
   it('com Cofre próprio, zerar o contador do Cofre por unlock não devolve palpites: 4 avaliados (o setup gastou 1), o resto 429', async () => {
     t = await createTestApp();
@@ -137,7 +137,7 @@ describe('PL-037 (corrigido) — reset conta no limite do cofre', () => {
     const hit = await resetWith(LOGIN);
     expect(hit.statusCode).toBe(429);
     expect(hit.json()).toEqual((await resetWith(`${WRONG_LOGIN}-x`)).json());
-    expect(vaultRows()).toBe(1);
+    expect(await vaultRows()).toBe(1);
   }, SLOW);
 
   it('mesmo caminho com novos códigos de recuperação zerando o contador do Cofre: 4 avaliados e mais nada', async () => {
@@ -180,7 +180,7 @@ describe('PL-037 (corrigido) — reset conta no limite do cofre', () => {
 describe('PL-038 (corrigido) — palavra mestre com limite em /master e /setup/confirm', () => {
   const master = (currentMasterPassword: string, totpCode: string, vaultToken: string, newMasterPassword = 'nova palavra mestre longa') =>
     post('/api/vault/master', { currentMasterPassword, newMasterPassword, totpCode }, { headers: { 'x-vault-token': vaultToken } });
-  const failures = () => t.ctx.db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM vault_config')!.failed_attempts;
+  const failures = () => t.ctx.adb.asService((db) => db.get<{ failed_attempts: number }>('SELECT failed_attempts FROM planlifedrb.vault_config')).then((r) => r!.failed_attempts);
   const sameExceptCount = (a: { json: () => any }, b: { json: () => any }) => {
     const [x, y] = [a.json().error, b.json().error];
     expect({ code: x.code, message: x.message }).toEqual({ code: y.code, message: y.message });
@@ -223,7 +223,7 @@ describe('PL-038 (corrigido) — palavra mestre com limite em /master e /setup/c
     t.clock.advance(16 * 60_000);
     const ok = await confirmWith(MASTER, code(secret));
     expect(ok.statusCode, ok.body).toBe(200);
-    expect(failures()).toBe(0);
+    expect(await failures()).toBe(0);
   }, SLOW);
 
   it('/vault/master recusa palavra nova igual à senha de login, só depois de palavra e código atuais certos', async () => {

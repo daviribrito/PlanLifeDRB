@@ -21,7 +21,7 @@ export async function aiRoutes(app: FastifyInstance, { services, release }: { se
     gated.get('/conversations', async (req) => ai.listConversations(req.user.id));
     gated.get('/conversations/:id', async (req) => ai.getConversation(req.user.id, (req.params as P).id));
     gated.delete('/conversations/:id', async (req, reply) => {
-      ai.deleteConversation(req.user.id, (req.params as P).id);
+      await ai.deleteConversation(req.user.id, (req.params as P).id);
       return reply.code(204).send();
     });
   });

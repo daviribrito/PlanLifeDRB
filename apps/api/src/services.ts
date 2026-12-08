@@ -38,7 +38,7 @@ export function createServices(ctx: AppContext, overrides: { loginPasswordVerifi
     loginThrottle: new LoginRateLimiter(() => ctx.clock.now().getTime()),
   });
   const notifications = new NotificationsService(ctx, { routine, habits, finance, vault });
-  const dashboard = new DashboardService(ctx, { auth, routine, habits, finance, vault, notifications });
+  const dashboard = new DashboardService(ctx, { routine, habits, finance, vault, notifications });
   const services = { ctx, auth, routine, habits, finance, vault, notifications, dashboard } as Services;
   // A IA usa todos os serviços como ferramentas (referência tardia evita ciclo na construção)
   services.ai = new AiService(ctx, () => services);

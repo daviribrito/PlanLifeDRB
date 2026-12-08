@@ -154,7 +154,7 @@ export class AiService {
     const services = this.services();
     const result = await runAgent({
       provider,
-      system: buildSystemPrompt(services, userId),
+      system: await buildSystemPrompt(services, userId),
       history: await this.history(convId),
       userMessage: message,
       tools: buildTools(services),

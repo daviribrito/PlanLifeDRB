@@ -13,12 +13,12 @@ export async function routineRoutes(app: FastifyInstance, { services }: { servic
     const q = req.query as Q;
     return r.listEvents(req.user.id, { planId: q.planId, habitId: q.habitId });
   });
-  app.post('/events', async (req, reply) => reply.code(201).send(r.createEvent(req.user.id, req.body)));
+  app.post('/events', async (req, reply) => reply.code(201).send(await r.createEvent(req.user.id, req.body)));
   app.get('/events/:id', async (req) => r.getEvent(req.user.id, (req.params as P).id));
   // ?scope=all|this|following&occurrence=YYYY-MM-DD (estilo Google Agenda)
   app.patch('/events/:id', async (req) => r.updateEvent(req.user.id, (req.params as P).id, req.body, req.query));
   app.delete('/events/:id', async (req, reply) => {
-    r.deleteEvent(req.user.id, (req.params as P).id, req.query);
+    await r.deleteEvent(req.user.id, (req.params as P).id, req.query);
     return reply.code(204).send();
   });
 
@@ -45,12 +45,13 @@ export async function routineRoutes(app: FastifyInstance, { services }: { servic
   app.get('/plans', async (req) => r.listPlans(req.user.id));
   app.get('/plans/:id', async (req) => {
     const { id } = req.params as P;
-    return { ...r.getPlan(req.user.id, id), sessions: r.planSessions(req.user.id, id) };
+    const [plan, sessions] = await Promise.all([r.getPlan(req.user.id, id), r.planSessions(req.user.id, id)]);
+    return { ...plan, sessions };
   });
   app.delete('/plans/:id', async (req, reply) => {
-    r.deletePlan(req.user.id, (req.params as P).id);
+    await r.deletePlan(req.user.id, (req.params as P).id);
     return reply.code(204).send();
   });
   app.post('/plans/study/preview', async (req) => r.previewStudyPlan(req.user.id, req.body));
-  app.post('/plans/study', async (req, reply) => reply.code(201).send(r.createStudyPlan(req.user.id, req.body, 'manual')));
+  app.post('/plans/study', async (req, reply) => reply.code(201).send(await r.createStudyPlan(req.user.id, req.body, 'manual')));
 }

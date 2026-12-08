@@ -16,7 +16,7 @@ import {
   type BuildInfo,
 } from '../src/lib/build-info.js';
 import { FLAGS, FLAG_KEYS, defaultFlags, resolveFlags } from '../src/lib/flags.js';
-import { createTestApp, type TestApp } from './helpers.js';
+import { createTestApp, signTestToken, TEST_JWT_SECRET, type TestApp } from './helpers.js';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -193,10 +193,14 @@ describe('GET /api/version e /api/health', () => {
 
   it('devolve version, build, channel, builtAt e flags (padrões de produção no canal beta)', async () => {
     const { buildApp } = await import('../src/app.js');
-    const built = await buildApp({ config: { dbPath: ':memory:', startScheduler: false, logLevel: 'silent' }, logger: false, buildInfo: info });
+    const { createTestDatabase, createTestUser } = await import('../src/db/test-harness.js');
+    const adb = await createTestDatabase();
+    const user = await createTestUser(adb, { email: 'a@example.com', name: 'A' });
+    const token = await signTestToken(user.claims);
+    const built = await buildApp({ config: { dbPath: ':memory:', startScheduler: false, logLevel: 'silent', supabaseJwtSecret: TEST_JWT_SECRET }, logger: false, buildInfo: info, adb });
+    built.ctx.db.run('INSERT INTO users (id, email, name, password_hash, timezone, created_at) VALUES (?,?,?,?,?,?)', [user.userId, 'a@example.com', 'A', 'unused-test-hash', 'America/Sao_Paulo', new Date().toISOString()]);
     try {
-      const reg = await built.app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'a@example.com', name: 'A', password: 'senha-forte-123' } });
-      const res = await built.app.inject({ method: 'GET', url: '/api/version', headers: { authorization: `Bearer ${reg.json().token}` } });
+      const res = await built.app.inject({ method: 'GET', url: '/api/version', headers: { authorization: `Bearer ${token}` } });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toEqual({ ...info, flags: defaultFlags('producao') });
     } finally {
@@ -256,8 +260,8 @@ describe('interruptor assistente_ia', () => {
 
   it('dados preservados: conversa criada com a flag ligada continua no banco', async () => {
     t = await createTestApp({ config: { featureFlags: 'assistente_ia=off' } });
-    t.ctx.db.run("INSERT INTO ai_conversations (id, user_id, title, created_at, updated_at) VALUES ('c1', ?, 'x', '2026-12-01', '2026-12-01')", [t.userId]);
+    await t.ctx.adb.asService((db) => db.run("INSERT INTO planlifedrb.ai_conversations (id, user_id, title, created_at, updated_at) VALUES ('00000000-0000-0000-0000-000000000001', $1, 'x', '2026-12-01', '2026-12-01')", [t.userId]));
     expect((await t.req({ method: 'GET', url: '/api/ai/conversations' })).statusCode).toBe(404);
-    expect(t.ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM ai_conversations')).toMatchObject({ n: 1 });
+    expect(await t.ctx.adb.asService((db) => db.get<{ n: number }>('SELECT COUNT(*)::int AS n FROM planlifedrb.ai_conversations'))).toMatchObject({ n: 1 });
   });
 });

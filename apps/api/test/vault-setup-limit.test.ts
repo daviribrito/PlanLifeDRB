@@ -47,7 +47,7 @@ const confirm = (secret: string, masterPassword = MASTER) =>
   t.req({ method: 'POST', url: '/api/vault/setup/confirm', payload: { masterPassword, code: totp(secret, t.clock.now().getTime()) } });
 const guess = (i: number) => `palpite-numero-${i}-abc`;
 const codes = (rs: { statusCode: number }[]) => rs.map((r) => r.statusCode).sort();
-const wrapped = () => t.ctx.db.get<{ wrapped_dek: string }>('SELECT wrapped_dek FROM vault_config')!.wrapped_dek;
+const wrapped = () => t.ctx.adb.asService((db) => db.get<{ wrapped_dek: string }>('SELECT wrapped_dek FROM planlifedrb.vault_config')).then((r) => r!.wrapped_dek);
 
 /** Dispara os pedidos e volta quando todos concluíram a verificação da senha e esperam a liberação. */
 async function inFlight<T>(requests: (() => Promise<T>)[]) {
@@ -127,11 +127,11 @@ it('setup em voo não sobrescreve um Cofre confirmado na espera → 409', async 
   const { secret } = (await setup(MASTER)).json();
   const held = await inFlight([() => setup('outra palavra mestre longa')]);
   expect((await confirm(secret)).statusCode).toBe(200);
-  const before = wrapped();
+  const before = await wrapped();
   held.release();
   const [r] = await held.result;
   expect(r!.statusCode).toBe(409);
-  expect(wrapped()).toBe(before);
+  expect(await wrapped()).toBe(before);
 });
 
 it('corpo inválido não conta; Cofre configurado responde 409 sem contar; outra conta não é afetada', async () => {

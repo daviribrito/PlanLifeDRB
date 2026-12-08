@@ -1,7 +1,6 @@
 import type { AppContext } from '../../context.js';
 import { addDays, startOfWeek, timeToMinutes } from '../../lib/dates.js';
 import { userNow } from '../../lib/user-time.js';
-import type { AuthService } from '../auth/auth.service.js';
 import type { FinanceService } from '../finance/finance.service.js';
 import type { HabitsService } from '../habits/habits.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
@@ -13,7 +12,6 @@ export class DashboardService {
   constructor(
     private readonly ctx: AppContext,
     private readonly s: {
-      auth: AuthService;
       routine: RoutineService;
       habits: HabitsService;
       finance: FinanceService;
@@ -26,12 +24,13 @@ export class DashboardService {
    * Meta da semana: hábitos (feitos/meta) e eventos recorrentes da agenda (concluídos/ocorrências),
    * ex.: "Academia 2/5 = 40%". Eventos ligados a hábitos contam só no hábito para não duplicar.
    */
-  weeklyProgress(userId: string) {
+  async weeklyProgress(userId: string) {
     const now = userNow(this.ctx, userId);
     const weekStart = startOfWeek(now.date);
     const weekEnd = addDays(weekStart, 6);
 
-    const habits = this.s.habits.list(userId).map((h) => ({
+    const habitList = await this.s.habits.list(userId);
+    const habits = habitList.map((h) => ({
       habitId: h.id,
       name: h.name,
       icon: h.icon,
@@ -42,7 +41,7 @@ export class DashboardService {
     }));
 
     const groups = new Map<string, { eventId: string; title: string; kind: string; color: string | null; done: number; total: number }>();
-    for (const o of this.s.routine.range(userId, { from: weekStart, to: weekEnd })) {
+    for (const o of await this.s.routine.range(userId, { from: weekStart, to: weekEnd })) {
       if (!o.recurring || o.habitId) continue;
       const g = groups.get(o.eventId) ?? { eventId: o.eventId, title: o.title, kind: o.kind, color: o.color, done: 0, total: 0 };
       g.total++;
@@ -62,22 +61,28 @@ export class DashboardService {
     };
   }
 
-  overview(userId: string) {
+  async overview(userId: string) {
     const now = userNow(this.ctx, userId);
-    const user = this.s.auth.getUser(userId);
-    const today = this.s.routine.day(userId, now.date);
-    const week = this.s.routine.range(userId, { from: now.date, to: addDays(now.date, 7) });
+    const userRow = await this.ctx.adb.asService((db) =>
+      db.get<{ nome: string; fuso_horario: string }>('SELECT nome, fuso_horario FROM planlifedrb.perfis WHERE user_id = $1 AND ativo = true', [userId]),
+    );
+    const [today, week, habits, finance, vault, activePlans, notifications] = await Promise.all([
+      this.s.routine.day(userId, now.date),
+      this.s.routine.range(userId, { from: now.date, to: addDays(now.date, 7) }),
+      this.s.habits.today(userId),
+      this.s.finance.summary(userId),
+      this.s.vault.status(userId),
+      this.s.routine.listPlans(userId),
+      Promise.all([this.s.notifications.counts(userId), this.s.notifications.list(userId, { unread: true, limit: 5 })]),
+    ]);
 
     const upcoming = week.filter(
       (o) => !o.completed && (o.date > now.date || (o.startTime !== null && timeToMinutes(o.startTime) >= now.minutes)),
     );
-    const habits = this.s.habits.today(userId);
-    const finance = this.s.finance.summary(userId);
-    const vault = this.s.vault.status(userId);
-    const activePlans = this.s.routine.listPlans(userId).filter((p) => p.startDate <= now.date && p.endDate >= now.date);
+    const active = activePlans.filter((p) => p.startDate <= now.date && p.endDate >= now.date);
 
     return {
-      user: { name: user.name, timezone: user.timezone },
+      user: { name: userRow?.nome ?? '', timezone: userRow?.fuso_horario ?? 'America/Sao_Paulo' },
       now: { date: now.date, time: now.time, weekday: now.weekday },
       greeting: now.minutes < 5 * 60 ? 'Boa noite' : now.minutes < 12 * 60 ? 'Bom dia' : now.minutes < 18 * 60 ? 'Boa tarde' : 'Boa noite',
       routine: {
@@ -100,8 +105,8 @@ export class DashboardService {
           streakUnit: h.stats.streakUnit,
         })),
       },
-      weekProgress: this.weeklyProgress(userId),
-      plans: activePlans.map((p) => ({ id: p.id, title: p.title, endDate: p.endDate, progress: p.stats.progress, nextSession: p.stats.nextSession })),
+      weekProgress: await this.weeklyProgress(userId),
+      plans: active.map((p) => ({ id: p.id, title: p.title, endDate: p.endDate, progress: p.stats.progress, nextSession: p.stats.nextSession })),
       finance: {
         totalBalanceCents: finance.totalBalanceCents,
         month: { month: finance.month.month, incomeCents: finance.month.incomeCents, expenseCents: finance.month.expenseCents, netCents: finance.month.netCents, savingsRate: finance.month.savingsRate },
@@ -116,8 +121,8 @@ export class DashboardService {
         expiringCount: vault.expiringCount,
       },
       notifications: {
-        ...this.s.notifications.counts(userId),
-        latest: this.s.notifications.list(userId, { unread: true, limit: 5 }),
+        ...notifications[0],
+        latest: notifications[1],
       },
     };
   }

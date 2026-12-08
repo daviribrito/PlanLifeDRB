@@ -72,13 +72,13 @@ export class NotificationsService {
   ) {}
 
   /** Calcula o que deveria ser notificado agora (puro em relação ao banco de notificações). */
-  candidates(userId: string): NotificationCandidate[] {
+  async candidates(userId: string): Promise<NotificationCandidate[]> {
     const now = userNow(this.ctx, userId);
     const tomorrow = addDays(now.date, 1);
     const out: NotificationCandidate[] = [];
 
     // 1) Agenda: próximos eventos, importantes (hoje/amanhã) e tarefas atrasadas
-    for (const o of this.deps.routine.range(userId, { from: now.date, to: tomorrow })) {
+    for (const o of await this.deps.routine.range(userId, { from: now.date, to: tomorrow })) {
       if (o.completed) continue;
       const isToday = o.date === now.date;
       const when = o.startTime ? ` às ${o.startTime}` : '';
@@ -124,7 +124,7 @@ export class NotificationsService {
     }
 
     // 2) Hábitos programados hoje e ainda não feitos, após o horário de lembrete
-    for (const h of this.deps.habits.list(userId)) {
+    for (const h of await this.deps.habits.list(userId)) {
       if (!h.today.scheduled || h.today.done || h.frequencyType === 'times_per_week') continue;
       if (now.minutes < timeToMinutes(h.reminderTime ?? DEFAULT_HABIT_REMINDER)) continue;
       out.push({
@@ -139,7 +139,7 @@ export class NotificationsService {
 
     // 3) Cofre: senhas vencidas (90+ dias) e vencendo — lembrete semanal
     const week = startOfWeek(now.date);
-    const vault = this.deps.vault.expiryCounts(userId);
+    const vault = await this.deps.vault.expiryCounts(userId);
     if (vault.expiredCount > 0) {
       out.push({
         type: 'vault_expired',
@@ -162,7 +162,7 @@ export class NotificationsService {
 
     // 4) Finanças: orçamento estourado, metas com prazo próximo ou atrasadas
     const month = monthKey(now.date);
-    for (const c of this.deps.finance.monthReport(userId, month).categories) {
+    for (const c of (await this.deps.finance.monthReport(userId, month)).categories) {
       if (c.status !== 'over') continue;
       out.push({
         type: 'budget_over',
@@ -173,7 +173,7 @@ export class NotificationsService {
         dedupeKey: `budget-over:${month}:${c.category}`,
       });
     }
-    for (const g of this.deps.finance.listGoals(userId)) {
+    for (const g of await this.deps.finance.listGoals(userId)) {
       if (g.progress.status === 'completed' || !g.deadline) continue;
       const daysLeft = diffDays(now.date, g.deadline);
       if (daysLeft >= 0 && daysLeft <= 30) {
@@ -200,79 +200,108 @@ export class NotificationsService {
   }
 
   /** Gera e persiste notificações novas (idempotente via dedupe_key). */
-  generate(userId: string): number {
+  async generate(userId: string): Promise<number> {
     let created = 0;
     const now = nowIso(this.ctx);
-    this.ctx.db.transaction(() => {
-      for (const c of this.candidates(userId)) {
-        const r = this.ctx.db.run(
-          `INSERT OR IGNORE INTO notifications (id, user_id, type, title, body, link, severity, dedupe_key, due_at, read_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-          [randomUUID(), userId, c.type, c.title, c.body ?? null, c.link ?? null, c.severity, c.dedupeKey, c.dueAt ?? null, now],
+    const candidates = await this.candidates(userId);
+    await this.ctx.adb.asService(async (_db) => {
+      for (const c of candidates) {
+        const rows = await this.ctx.adb.asService((db) =>
+          db.all<{ id: string }>(
+            `INSERT INTO planlifedrb.notifications (id, user_id, type, title, body, link, severity, dedupe_key, due_at, read_at, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10)
+             ON CONFLICT DO NOTHING
+             RETURNING id`,
+            [randomUUID(), userId, c.type, c.title, c.body ?? null, c.link ?? null, c.severity, c.dedupeKey, c.dueAt ?? null, now],
+          ),
         );
-        created += r.changes;
+        created += rows.length;
       }
     });
     return created;
   }
 
-  generateForAll(): number {
-    const users = this.ctx.db.all<{ id: string }>('SELECT id FROM users');
-    return users.reduce((acc, u) => acc + this.generate(u.id), 0);
+  async generateForAll(): Promise<number> {
+    const users = await this.ctx.adb.asService((db) =>
+      db.all<{ id: string }>('SELECT user_id AS id FROM planlifedrb.perfis WHERE ativo = true'),
+    );
+    let total = 0;
+    for (const u of users) total += await this.generate(u.id);
+    return total;
   }
 
-  list(userId: string, opts: { unread?: boolean; limit?: number } = {}) {
+  async list(userId: string, opts: { unread?: boolean; limit?: number } = {}) {
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-    return this.ctx.db
-      .all<NotificationRow>(
-        `SELECT * FROM notifications WHERE user_id = ? ${opts.unread ? 'AND read_at IS NULL' : ''}
-         ORDER BY read_at IS NOT NULL, created_at DESC, rowid DESC LIMIT ?`,
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<NotificationRow>(
+        `SELECT * FROM planlifedrb.notifications WHERE user_id = $1 ${opts.unread ? 'AND read_at IS NULL' : ''}
+         ORDER BY read_at IS NOT NULL, created_at DESC, id DESC LIMIT $2`,
         [userId, limit],
-      )
-      .map(toNotification);
+      ),
+    );
+    return rows.map(toNotification);
   }
 
-  counts(userId: string) {
-    const r = this.ctx.db.get<{ unread: number; critical: number }>(
-      `SELECT COUNT(*) AS unread, SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END) AS critical
-       FROM notifications WHERE user_id = ? AND read_at IS NULL`,
-      [userId],
-    )!;
-    return { unread: r.unread, critical: r.critical ?? 0 };
+  async counts(userId: string) {
+    const r = await this.ctx.adb.asService((db) =>
+      db.get<{ unread: number; critical: number }>(
+        `SELECT COUNT(*)::int AS unread, SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END)::int AS critical
+         FROM planlifedrb.notifications WHERE user_id = $1 AND read_at IS NULL`,
+        [userId],
+      ),
+    );
+    return { unread: r?.unread ?? 0, critical: r?.critical ?? 0 };
   }
 
-  markRead(userId: string, id: string, read = true) {
-    const r = this.ctx.db.run(`UPDATE notifications SET read_at = ${read ? '?' : 'NULL'} WHERE id = ? AND user_id = ?`, read ? [nowIso(this.ctx), id, userId] : [id, userId]);
-    if (!r.changes) throw notFound('Notificação');
-    return toNotification(this.ctx.db.get<NotificationRow>('SELECT * FROM notifications WHERE id = ?', [id])!);
+  async markRead(userId: string, id: string, read = true) {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<NotificationRow>(
+        `UPDATE planlifedrb.notifications SET read_at = ${read ? '$1' : 'NULL'} WHERE id = ${read ? '$2' : '$1'} AND user_id = ${read ? '$3' : '$2'} RETURNING *`,
+        read ? [nowIso(this.ctx), id, userId] : [id, userId],
+      ),
+    );
+    if (!rows.length) throw notFound('Notificação');
+    return toNotification(rows[0]!);
   }
 
-  markAllRead(userId: string) {
-    return this.ctx.db.run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [nowIso(this.ctx), userId]).changes;
+  async markAllRead(userId: string) {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ id: string }>(
+        'UPDATE planlifedrb.notifications SET read_at = $1 WHERE user_id = $2 AND read_at IS NULL RETURNING id',
+        [nowIso(this.ctx), userId],
+      ),
+    );
+    return rows.length;
   }
 
-  delete(userId: string, id: string) {
-    if (!this.ctx.db.run('DELETE FROM notifications WHERE id = ? AND user_id = ?', [id, userId]).changes) throw notFound('Notificação');
+  async delete(userId: string, id: string) {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ id: string }>('DELETE FROM planlifedrb.notifications WHERE id = $1 AND user_id = $2 RETURNING id', [id, userId]),
+    );
+    if (!rows.length) throw notFound('Notificação');
   }
 
   /** Remove lidas com mais de 30 dias. */
-  prune(): number {
+  async prune(): Promise<number> {
     const cutoff = new Date(this.ctx.clock.now().getTime() - 30 * 86_400_000).toISOString();
-    return this.ctx.db.run('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < ?', [cutoff]).changes;
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ id: string }>('DELETE FROM planlifedrb.notifications WHERE read_at IS NOT NULL AND read_at < $1 RETURNING id', [cutoff]),
+    );
+    return rows.length;
   }
 
   startScheduler(onError: (err: unknown) => void = () => {}) {
     if (this.timer) return;
-    const tick = () => {
+    const tick = async () => {
       try {
-        this.generateForAll();
-        this.prune();
+        await this.generateForAll();
+        await this.prune();
       } catch (err) {
         onError(err);
       }
     };
-    tick();
-    this.timer = setInterval(tick, this.ctx.config.notificationIntervalSeconds * 1000);
+    void tick();
+    this.timer = setInterval(() => void tick(), this.ctx.config.notificationIntervalSeconds * 1000);
     this.timer.unref();
   }
 

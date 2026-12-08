@@ -341,11 +341,11 @@ describe('QA desempenho (in-process)', () => {
     const start = Date.UTC(2023, 11, 1);
     const end = Date.UTC(2026, 11, 1);
     let n = 0;
-    t.ctx.db.transaction(() => {
+    await t.ctx.adb.asService(async (db) => {
       for (const id of ids) {
         for (let ms = start; ms <= end; ms += 86400000) {
           const d = new Date(ms).toISOString().slice(0, 10);
-          t.ctx.db.run('INSERT INTO habit_checkins (habit_id, date, value, note, created_at) VALUES (?, ?, NULL, NULL, ?)', [id, d, `${d}T${String(10 + (n % 12)).padStart(2, '0')}:00:00.000Z`]);
+          await db.run('INSERT INTO planlifedrb.habit_checkins (habit_id, user_id, date, value, note, created_at) VALUES ($1, $2, $3, NULL, NULL, $4)', [id, t.userId, d, `${d}T${String(10 + (n % 12)).padStart(2, '0')}:00:00.000Z`]);
           n++;
         }
       }

@@ -32,6 +32,8 @@ export interface Database {
    * Chamadas aninhadas reutilizam a conexão.
    */
   asService<T>(fn: (db: Database) => Promise<T>): Promise<T>;
+  /** Encerra a conexão. Opcional: implementações em teste podem omitir. */
+  close?(): Promise<void>;
 }
 
 /**

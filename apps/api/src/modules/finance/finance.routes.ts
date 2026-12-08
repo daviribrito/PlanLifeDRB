@@ -16,31 +16,31 @@ export async function financeRoutes(app: FastifyInstance, { services }: { servic
   app.post('/simulate', async (req) => f.simulate(req.body));
 
   app.get('/accounts', async (req) => f.listAccounts(uid(req)));
-  app.post('/accounts', async (req, reply) => reply.code(201).send(f.createAccount(uid(req), req.body)));
+  app.post('/accounts', async (req, reply) => reply.code(201).send(await f.createAccount(uid(req), req.body)));
   app.patch('/accounts/:id', async (req) => f.updateAccount(uid(req), (req.params as P).id, req.body));
   app.delete('/accounts/:id', async (req, reply) => {
-    f.deleteAccount(uid(req), (req.params as P).id);
+    await f.deleteAccount(uid(req), (req.params as P).id);
     return reply.code(204).send();
   });
 
   app.get('/transactions', async (req) => f.listTransactions(uid(req), req.query));
-  app.post('/transactions', async (req, reply) => reply.code(201).send(f.createTransaction(uid(req), req.body)));
+  app.post('/transactions', async (req, reply) => reply.code(201).send(await f.createTransaction(uid(req), req.body)));
   app.patch('/transactions/:id', async (req) => f.updateTransaction(uid(req), (req.params as P).id, req.body));
   app.delete('/transactions/:id', async (req, reply) => {
-    f.deleteTransaction(uid(req), (req.params as P).id);
+    await f.deleteTransaction(uid(req), (req.params as P).id);
     return reply.code(204).send();
   });
 
   app.get('/goals', async (req) => f.listGoals(uid(req), { includeArchived: (req.query as Q).archived === 'true' }));
-  app.post('/goals', async (req, reply) => reply.code(201).send(f.createGoal(uid(req), req.body)));
+  app.post('/goals', async (req, reply) => reply.code(201).send(await f.createGoal(uid(req), req.body)));
   app.get('/goals/:id', async (req) => f.getGoal(uid(req), (req.params as P).id));
   app.patch('/goals/:id', async (req) => f.updateGoal(uid(req), (req.params as P).id, req.body));
   app.delete('/goals/:id', async (req, reply) => {
-    f.deleteGoal(uid(req), (req.params as P).id);
+    await f.deleteGoal(uid(req), (req.params as P).id);
     return reply.code(204).send();
   });
   app.post('/goals/:id/contributions', async (req, reply) =>
-    reply.code(201).send(f.addContribution(uid(req), (req.params as P).id, req.body)),
+    reply.code(201).send(await f.addContribution(uid(req), (req.params as P).id, req.body)),
   );
   app.delete('/goals/:id/contributions/:cid', async (req) => {
     const { id, cid } = req.params as P;
@@ -50,7 +50,7 @@ export async function financeRoutes(app: FastifyInstance, { services }: { servic
   app.put('/budgets', async (req) => f.upsertBudget(uid(req), req.body));
   app.delete('/budgets/:month/:category', async (req, reply) => {
     const { month, category } = req.params as P;
-    f.deleteBudget(uid(req), month, decodeURIComponent(category));
+    await f.deleteBudget(uid(req), month, decodeURIComponent(category));
     return reply.code(204).send();
   });
   app.post('/budgets/copy', async (req) => {

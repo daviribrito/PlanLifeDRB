@@ -135,13 +135,11 @@ describe('hábitos (API)', () => {
     for (const d of ['2026-11-26', '2026-11-27', '2026-11-29', '2026-12-01']) {
       expect((await t.req({ method: 'PUT', url: `/api/habits/${h.id}/checkins/${d}` })).statusCode).toBe(200);
     }
-    const completions = t.ctx.db
-      .all<{ date: string }>('SELECT date FROM event_completions WHERE event_id = ? ORDER BY date', [h.linkedEventId])
-      .map((r) => r.date);
+    const completions = (await t.ctx.adb.asService((db) => db.all<{ date: string }>('SELECT date FROM planlifedrb.event_completions WHERE event_id = $1 ORDER BY date', [h.linkedEventId]))).map((r) => r.date);
     expect(completions).toEqual(['2026-11-26', '2026-12-01']);
 
     await t.req({ method: 'DELETE', url: `/api/habits/${h.id}/checkins/2026-11-26` });
-    expect(t.ctx.db.all('SELECT date FROM event_completions WHERE event_id = ?', [h.linkedEventId])).toHaveLength(1);
+    expect(await t.ctx.adb.asService((db) => db.all('SELECT date FROM planlifedrb.event_completions WHERE event_id = $1', [h.linkedEventId]))).toHaveLength(1);
   });
 
   it('arquiva e lista hábitos de hoje', async () => {

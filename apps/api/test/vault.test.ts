@@ -168,7 +168,7 @@ describe('cofre: entradas', () => {
     const reveal = (await t.req({ method: 'POST', url: `/api/vault/entries/${entry.id}/reveal`, headers: h })).json();
     expect(reveal.password).toBe('Segredo#2026!');
 
-    const raw = t.ctx.db.get<{ data_enc: string }>('SELECT data_enc FROM vault_entries WHERE id = ?', [entry.id])!;
+    const raw = (await t.ctx.adb.asService((db) => db.get<{ data_enc: string }>('SELECT data_enc FROM planlifedrb.vault_entries WHERE id = $1', [entry.id])))!;
     expect(raw.data_enc).not.toContain('Banco');
     expect(raw.data_enc).not.toContain('Segredo');
 

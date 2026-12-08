@@ -48,7 +48,7 @@ describe('IA: configurações', () => {
     const s = (await t.req({ method: 'GET', url: '/api/ai/settings' })).json();
     expect(s).toMatchObject({ configured: true, provider: 'gemini', model: 'gemini-flash-latest', hasApiKey: true, apiKeyPreview: '••••1234' });
     expect(JSON.stringify(s)).not.toContain('AIzaSy');
-    const raw = t.ctx.db.get<{ api_key_enc: string }>('SELECT api_key_enc FROM ai_settings')!;
+    const raw = (await t.ctx.adb.asService((db) => db.get<{ api_key_enc: string }>('SELECT api_key_enc FROM planlifedrb.ai_settings WHERE user_id = $1', [t.userId])))!;
     expect(raw.api_key_enc).not.toContain('AIzaSy');
 
     // atualizar só o modelo mantém a chave

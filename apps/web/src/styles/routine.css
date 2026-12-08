@@ -1,0 +1,153 @@
+/* PlanLifeDRB — Rotina/Agenda na linguagem "Vidro calmo" (etapa 2).
+   Especificação: docs/design/reformulacao-visual.md §10 · cálculos: src/lib/routine-calc.ts
+   Hoje e "agora" usam a tinta da pílula das abas (--tab-pill): o vermelho fica para alertas e atrasos. */
+
+.icon-btn.glass {
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge), 0 6px 18px -10px rgba(16, 18, 27, 0.25);
+}
+.icon-btn.glass:hover { background: var(--surface); }
+
+/* ---------------------------------------------------------------- barra de ferramentas */
+.rt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-4);
+}
+.rt-nav { display: inline-flex; align-items: center; gap: 6px; }
+.rt-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0 0 0 auto;
+  min-height: var(--control-h);
+  padding: 6px 16px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  font-size: var(--t-footnote);
+  color: var(--label-2);
+}
+.rt-summary b { color: var(--label); font-weight: 650; }
+.rt-done { display: inline-flex; align-items: center; gap: 6px; }
+.rt-done .bar { width: 64px; }
+
+/* ---------------------------------------------------------------- faixa da semana (visão Dia) */
+.rt-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: var(--s-3);
+}
+.rt-strip-day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 0 6px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+  color: var(--label);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), transform var(--dur) var(--ease-out);
+}
+.rt-strip-day:hover { background: var(--glass-strong); }
+.rt-strip-day .wd { font-size: var(--t-caption); color: var(--label-2); text-transform: capitalize; }
+.rt-strip-day .dn { font-size: var(--t-headline); font-weight: 650; }
+.rt-strip-day i { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.rt-strip-day i.has { background: var(--c-routine); }
+.rt-strip-day.today .dn { text-decoration: underline 2px; text-underline-offset: 4px; }
+.rt-strip-day.on {
+  background: var(--tab-pill);
+  color: var(--on-tab-pill);
+  box-shadow: var(--shadow-float);
+}
+.rt-strip-day.on .wd { color: inherit; opacity: 0.72; }
+.rt-strip-day.on i.has { background: currentColor; }
+
+/* ---------------------------------------------------------------- grade */
+.cal { position: relative; }
+.cal-head { position: relative; z-index: 2; }
+.cal-day-head .dn { transition: background-color var(--dur-fast), color var(--dur-fast); }
+.cal-day-head.today .wd { color: var(--label); font-weight: 650; }
+.cal-day-head.today .dn {
+  background: var(--tab-pill);
+  color: var(--on-tab-pill);
+}
+.cal-col.today { background: color-mix(in srgb, var(--c-routine) 5%, transparent); }
+.cal-event { border-radius: 10px; }
+.cal-event:focus-visible {
+  z-index: 5;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.now-line { background: var(--tab-pill); height: 2px; }
+.now-line i { background: var(--tab-pill); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tab-pill) 22%, transparent); }
+.allday-chip { border-radius: 8px; }
+.cal-empty {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  max-width: min(420px, calc(100% - 80px));
+  padding: 10px 16px;
+  border-radius: var(--r-pill);
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge), var(--shadow-float);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  font-size: var(--t-footnote);
+  color: var(--label-2);
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+}
+.cal-empty b { color: var(--label); }
+
+/* ---------------------------------------------------------------- mês */
+.month-cell.today .mday { background: var(--tab-pill); color: var(--on-tab-pill); }
+.month-cell { transition: background-color var(--dur-fast); }
+.month-cell:hover { background: color-mix(in srgb, var(--c-routine) 4%, transparent); }
+.month-ev { border-radius: 6px; }
+
+/* ---------------------------------------------------------------- estados */
+.rt-error {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--label);
+}
+.rt-error svg { color: var(--danger); flex-shrink: 0; }
+.rt-loading { display: grid; gap: var(--s-3); }
+
+/* ---------------------------------------------------------------- folhas de evento e plano */
+.rec-summary {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--t-footnote);
+  color: var(--label-2);
+}
+.rec-summary b { color: var(--label); font-weight: 600; }
+.plan-preview { border-radius: var(--r-lg); }
+.plan-head-ico { color: var(--c-recurring); }
+
+@media (max-width: 720px) {
+  .rt-toolbar { gap: var(--s-2); }
+  .rt-summary { margin-left: 0; width: 100%; border-radius: var(--r-md); justify-content: space-between; }
+  .rt-strip { gap: 4px; }
+  .rt-strip-day { min-height: 56px; border-radius: 12px; }
+  .cal-empty { top: 40%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-event { animation: none; }
+  .rt-strip-day { transition: none; }
+}

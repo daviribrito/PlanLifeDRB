@@ -1,0 +1,355 @@
+// Formas das respostas da API (espelham apps/api). Dinheiro em centavos; datas YYYY-MM-DD; horas HH:mm.
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  timezone: string;
+  /** Layout da tela de Início (ver lib/home-layout.ts). `null` = layout padrão. */
+  homeLayout?: string | null;
+}
+
+export type EventKind = 'event' | 'task' | 'study' | 'workout' | 'habit' | 'reminder';
+
+export interface Recurrence {
+  freq: 'daily' | 'weekly' | 'monthly';
+  interval?: number;
+  byWeekday?: number[];
+  until?: string;
+  count?: number;
+}
+
+export interface Occurrence {
+  eventId: string;
+  date: string;
+  title: string;
+  description: string | null;
+  kind: EventKind;
+  category: string | null;
+  color: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  allDay: boolean;
+  important: boolean;
+  reminderMinutes: number | null;
+  recurring: boolean;
+  planId: string | null;
+  habitId: string | null;
+  completed: boolean;
+}
+
+export interface EventDef {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: EventKind;
+  category: string | null;
+  color: string | null;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+  allDay: boolean;
+  recurrence: Recurrence | null;
+  important: boolean;
+  reminderMinutes: number | null;
+  planId: string | null;
+  habitId: string | null;
+}
+
+export interface Week {
+  weekStart: string;
+  weekEnd: string;
+  today: string;
+  days: { date: string; weekday: number; occurrences: Occurrence[] }[];
+}
+
+export interface Plan {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: string;
+  startDate: string;
+  endDate: string;
+  source: 'manual' | 'ai';
+  stats: { totalSessions: number; completedSessions: number; progress: number; nextSession: Occurrence | null };
+}
+
+export interface StudyPreview {
+  startDate: string;
+  endDate: string;
+  slots: number;
+  sessions: { date: string; title: string; type: 'content' | 'review' | 'practice' }[];
+  recurring: boolean;
+  warnings: string[];
+  totalHours: number;
+  minutesPerSession: number;
+  conflicts: { date: string; with: string[] }[];
+}
+
+export type FrequencyType = 'daily' | 'weekdays' | 'times_per_week';
+
+export interface HabitTemplate {
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  icon: string;
+  color: string;
+  frequencyType: FrequencyType;
+  weekdays?: number[];
+  timesPerWeek?: number;
+  targetMinutes?: number;
+  suggestedTime?: string;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  color: string | null;
+  category: string | null;
+  templateKey: string | null;
+  frequencyType: FrequencyType;
+  weekdays: number[] | null;
+  timesPerWeek: number | null;
+  targetMinutes: number | null;
+  reminderTime: string | null;
+  startDate: string;
+  archived: boolean;
+  today: { date: string; scheduled: boolean; done: boolean };
+  stats: {
+    currentStreak: number;
+    longestStreak: number;
+    streakUnit: 'days' | 'weeks';
+    completionRate30d: number;
+    totalCheckins: number;
+    lastCheckin: string | null;
+    thisWeek: { done: number; target: number; percent: number };
+  };
+  linkedEventId: string | null;
+}
+
+export interface HabitHistory {
+  habitId: string;
+  from: string;
+  to: string;
+  /** `note` e `time` (HH:mm, hora local do registro; null em marcação retroativa) vieram na etapa 3. */
+  days: { date: string; scheduled: boolean; done: boolean; value: number | null; note?: string | null; time?: string | null }[];
+}
+
+export interface HabitWeekCount {
+  weekStart: string;
+  weekEnd: string;
+  done: number;
+  target: number;
+  percent: number;
+}
+
+/** `GET /habits/weekly`: semanas de segunda a domingo, por hábito ativo e no total. */
+export interface HabitWeekly {
+  weeks: { weekStart: string; weekEnd: string }[];
+  habits: { habitId: string; name: string; icon: string | null; color: string | null; frequencyType: FrequencyType; startDate: string; weeks: HabitWeekCount[] }[];
+  totals: HabitWeekCount[];
+}
+
+/** `GET /habits/checkin-times`: grade [dia da semana 0 = domingo][hora 0–23]. */
+export interface CheckinTimes {
+  from: string;
+  to: string;
+  timezone: string;
+  total: number;
+  withTime: number;
+  grid: number[][];
+}
+
+export interface WeekProgress {
+  weekStart: string;
+  weekEnd: string;
+  overall: { done: number; target: number; percent: number };
+  habits: { habitId: string; name: string; icon: string | null; color: string | null; done: number; target: number; percent: number }[];
+  recurring: { eventId: string; title: string; kind: string; color: string | null; done: number; total: number; percent: number }[];
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  type: 'checking' | 'savings' | 'investment' | 'reserve' | 'cash';
+  initialBalanceCents: number;
+  balanceCents: number;
+  archived: boolean;
+}
+
+export interface Transaction {
+  id: string;
+  accountId: string | null;
+  type: 'income' | 'expense';
+  amountCents: number;
+  category: string;
+  description: string | null;
+  date: string;
+}
+
+export type GoalStatus = 'completed' | 'on_track' | 'behind' | 'overdue' | 'no_deadline';
+
+export interface GoalProgress {
+  savedCents: number;
+  remainingCents: number;
+  percent: number;
+  monthsLeft: number | null;
+  requiredMonthlyCents: number | null;
+  avgMonthlyCents: number;
+  projectedCompletion: string | null;
+  status: GoalStatus;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  kind: string;
+  targetCents: number;
+  deadline: string | null;
+  description: string | null;
+  archived: boolean;
+  progress: GoalProgress;
+  contributions: { id: string; amountCents: number; date: string; note: string | null }[];
+}
+
+export interface MonthReport {
+  month: string;
+  incomeCents: number;
+  expenseCents: number;
+  netCents: number;
+  savingsRate: number | null;
+  categories: { category: string; spentCents: number; limitCents: number | null; percentUsed: number | null; status: 'ok' | 'warning' | 'over' | 'no_budget' }[];
+}
+
+export interface Reserve {
+  reserveCents: number;
+  avgMonthlyExpenseCents: number;
+  coverageMonths: number | null;
+  recommendedCents: number;
+  recommendedMonths: number;
+  percentOfRecommended: number | null;
+}
+
+export interface FinanceSummary {
+  totalBalanceCents: number;
+  accounts: Account[];
+  month: MonthReport;
+  reserve: Reserve;
+  goals: { id: string; name: string; kind: string; targetCents: number; deadline: string | null; progress: GoalProgress }[];
+  alerts: { budgetsOver: string[]; budgetsWarning: string[]; goalsBehind: string[] };
+}
+
+export interface VaultStatus {
+  configured: boolean;
+  pendingConfirmation: boolean;
+  unlocked: boolean;
+  sessionExpiresAt: string | null;
+  lockedUntil: string | null;
+  rotationDays: number;
+  recoveryCodesLeft: number;
+  entryCount: number;
+  expiredCount: number;
+  expiringCount: number;
+}
+
+export interface Strength {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: string;
+  entropyBits: number;
+}
+
+export interface VaultEntry {
+  id: string;
+  title: string;
+  username: string | null;
+  url: string | null;
+  category: string | null;
+  createdAt: string;
+  passwordChangedAt: string;
+  ageDays: number;
+  daysUntilExpiry: number;
+  status: 'ok' | 'expiring' | 'expired';
+  strength: Strength;
+  notes?: string | null;
+  generatedPassword?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  severity: 'info' | 'warning' | 'critical';
+  read: boolean;
+  createdAt: string;
+}
+
+export interface Dashboard {
+  user: { name: string; timezone: string };
+  now: { date: string; time: string; weekday: number };
+  greeting: string;
+  routine: {
+    today: Occurrence[];
+    summary: { total: number; completed: number; pendingTasks: number; plannedMinutes: number };
+    next: Occurrence | null;
+    importantThisWeek: Occurrence[];
+  };
+  habits: { done: number; total: number; items: { id: string; name: string; icon: string | null; color: string | null; done: boolean; scheduled: boolean; streak: number; streakUnit: string }[] };
+  weekProgress: WeekProgress;
+  plans: { id: string; title: string; endDate: string; progress: number; nextSession: Occurrence | null }[];
+  finance: {
+    totalBalanceCents: number;
+    month: { month: string; incomeCents: number; expenseCents: number; netCents: number; savingsRate: number | null };
+    reserve: Reserve;
+    goals: FinanceSummary['goals'];
+    alerts: FinanceSummary['alerts'];
+  };
+  vault: { configured: boolean; entryCount: number; expiredCount: number; expiringCount: number };
+  notifications: { unread: number; critical: number; latest: AppNotification[] };
+}
+
+export interface AiSettings {
+  configured: boolean;
+  provider: 'gemini' | 'openai' | null;
+  model: string | null;
+  baseUrl: string | null;
+  temperature: number;
+  hasApiKey: boolean;
+  apiKeyPreview: string | null;
+}
+
+export interface AiProvider {
+  id: 'gemini' | 'openai';
+  name: string;
+  defaultModel: string;
+  suggestedModels: string[];
+  requiresApiKey: boolean;
+  keyUrl: string;
+}
+
+export interface AiAction {
+  tool: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+  mutates: boolean;
+  result: unknown;
+}
+
+export interface AiChatResponse {
+  conversationId: string;
+  reply: string;
+  actions: AiAction[];
+  changedData: boolean;
+  truncated: boolean;
+}
+
+export interface AiConversation {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: number;
+}

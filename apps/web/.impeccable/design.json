@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T00:00:00Z",
+  "title": "Design System: PlanLifeDRB",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Cool Grouped Grey", "canonical": "#f2f2f7", "tonalRamp": ["#000000", "#1c1c1e", "#2c2c2e", "#3a3a3c", "#636366", "#8e8e93", "#c7c7cc", "#f2f2f7"] },
+      "surface": { "role": "neutral", "displayName": "Card White", "canonical": "#ffffff", "tonalRamp": ["#000000", "#1c1c1e", "#2c2c2e", "#3a3a3c", "#636366", "#8e8e93", "#c7c7cc", "#ffffff"] },
+      "label": { "role": "neutral", "displayName": "Label", "canonical": "#000000", "tonalRamp": ["#000000", "rgba(60, 60, 67, 0.82)", "rgba(60, 60, 67, 0.62)", "rgba(60, 60, 67, 0.3)"] },
+      "label-secondary": { "role": "neutral", "displayName": "Secondary Label", "canonical": "rgba(60, 60, 67, 0.82)" },
+      "label-tertiary": { "role": "neutral", "displayName": "Tertiary Label", "canonical": "rgba(60, 60, 67, 0.62)" },
+      "label-quaternary": { "role": "neutral", "displayName": "Quaternary Label", "canonical": "rgba(60, 60, 67, 0.3)" },
+      "fill": { "role": "neutral", "displayName": "Fill", "canonical": "rgba(118, 118, 128, 0.12)" },
+      "fill-strong": { "role": "neutral", "displayName": "Strong Fill", "canonical": "rgba(118, 118, 128, 0.2)" },
+      "separator": { "role": "neutral", "displayName": "Hairline", "canonical": "rgba(60, 60, 67, 0.16)" },
+      "tint": { "role": "primary", "displayName": "System Indigo", "canonical": "#5856d6", "tonalRamp": ["#1c1b4d", "#2b2a7a", "#3634a3", "#4a48c4", "#5856d6", "#7a78e8", "#a8a7f5", "#e3e3fc"] },
+      "tint-hover": { "role": "primary", "displayName": "Pressed Indigo", "canonical": "#4a48c4", "tonalRamp": ["#1c1b4d", "#2b2a7a", "#3634a3", "#4a48c4", "#5856d6", "#7a78e8", "#a8a7f5", "#e3e3fc"] },
+      "tint-soft": { "role": "primary", "displayName": "Indigo Wash", "canonical": "rgba(88, 86, 214, 0.12)" },
+      "habits": { "role": "secondary", "displayName": "Habit Green (text)", "canonical": "#248a3d", "tonalRamp": ["#0b2e14", "#145226", "#1d7233", "#248a3d", "#34c759", "#30d158", "#8ee6a5", "#ddf7e4"] },
+      "habits-ring": { "role": "secondary", "displayName": "Habit Green (ring)", "canonical": "#34c759", "tonalRamp": ["#0b2e14", "#145226", "#1d7233", "#248a3d", "#34c759", "#30d158", "#8ee6a5", "#ddf7e4"] },
+      "recurring": { "role": "secondary", "displayName": "Recurring Blue (text)", "canonical": "#0071a4", "tonalRamp": ["#032a3d", "#004b6e", "#0071a4", "#0a8fc9", "#32ade6", "#64d2ff", "#a9e6ff", "#e2f6ff"] },
+      "recurring-ring": { "role": "secondary", "displayName": "Recurring Blue (ring)", "canonical": "#32ade6", "tonalRamp": ["#032a3d", "#004b6e", "#0071a4", "#0a8fc9", "#32ade6", "#64d2ff", "#a9e6ff", "#e2f6ff"] },
+      "finance": { "role": "secondary", "displayName": "Finance Teal (text)", "canonical": "#0c817b", "tonalRamp": ["#042e2c", "#075451", "#0c817b", "#00a39c", "#00c7be", "#63e6e2", "#a6f2ef", "#e0fbfa"] },
+      "finance-ring": { "role": "secondary", "displayName": "Finance Teal (ring)", "canonical": "#00c7be", "tonalRamp": ["#042e2c", "#075451", "#0c817b", "#00a39c", "#00c7be", "#63e6e2", "#a6f2ef", "#e0fbfa"] },
+      "vault": { "role": "secondary", "displayName": "Vault Orange (text)", "canonical": "#c45500", "tonalRamp": ["#3d1a00", "#6e3000", "#9c4400", "#c45500", "#ff9500", "#ff9f0a", "#ffc670", "#fff0d9"] },
+      "vault-ring": { "role": "secondary", "displayName": "Vault Orange (ring)", "canonical": "#ff9500", "tonalRamp": ["#3d1a00", "#6e3000", "#9c4400", "#c45500", "#ff9500", "#ff9f0a", "#ffc670", "#fff0d9"] },
+      "alert-red": { "role": "tertiary", "displayName": "System Red (text)", "canonical": "#d70015", "tonalRamp": ["#3d0006", "#73000c", "#a80011", "#d70015", "#ff3b30", "#ff453a", "#ff6961", "#ffe3e1"] },
+      "alert-red-ring": { "role": "tertiary", "displayName": "System Red (vivid)", "canonical": "#ff3b30", "tonalRamp": ["#3d0006", "#73000c", "#a80011", "#d70015", "#ff3b30", "#ff453a", "#ff6961", "#ffe3e1"] },
+      "series-in": { "role": "tertiary", "displayName": "Cashflow In", "canonical": "#0c9e98", "tonalRamp": ["#053d3b", "#08615e", "#0a807c", "#0c9e98", "#20a8a1", "#5cc4bf", "#a3e0dd", "#e1f6f5"] },
+      "series-out": { "role": "tertiary", "displayName": "Cashflow Out", "canonical": "#e8456b", "tonalRamp": ["#4a0d1d", "#7a1630", "#b02a4c", "#e8456b", "#f0567a", "#f585a0", "#fab8c8", "#fde7ec"] },
+      "ground-dark": { "role": "neutral", "displayName": "True Black", "canonical": "#000000", "tonalRamp": ["#000000", "#1c1c1e", "#2c2c2e", "#3a3a3c", "#636366", "#8e8e93", "#c7c7cc", "#f2f2f7"] },
+      "surface-dark": { "role": "neutral", "displayName": "Graphite", "canonical": "#1c1c1e", "tonalRamp": ["#000000", "#1c1c1e", "#2c2c2e", "#3a3a3c", "#636366", "#8e8e93", "#c7c7cc", "#f2f2f7"] },
+      "surface-raised-dark": { "role": "neutral", "displayName": "Raised Graphite", "canonical": "#2c2c2e", "tonalRamp": ["#000000", "#1c1c1e", "#2c2c2e", "#3a3a3c", "#636366", "#8e8e93", "#c7c7cc", "#f2f2f7"] },
+      "label-dark": { "role": "neutral", "displayName": "Label (dark)", "canonical": "#ffffff", "tonalRamp": ["#ffffff", "rgba(235, 235, 245, 0.72)", "rgba(235, 235, 245, 0.55)", "rgba(235, 235, 245, 0.25)"] },
+      "label-secondary-dark": { "role": "neutral", "displayName": "Secondary Label (dark)", "canonical": "rgba(235, 235, 245, 0.72)" },
+      "separator-dark": { "role": "neutral", "displayName": "Hairline (dark)", "canonical": "rgba(84, 84, 88, 0.48)" },
+      "tint-dark": { "role": "primary", "displayName": "Lifted Indigo", "canonical": "#8e8cff", "tonalRamp": ["#1c1b4d", "#2b2a7a", "#3634a3", "#4a48c4", "#5e5ce6", "#8e8cff", "#bdbcff", "#ecebff"] },
+      "tint-fill-dark": { "role": "primary", "displayName": "Deep Indigo Fill", "canonical": "#5e5ce6", "tonalRamp": ["#1c1b4d", "#2b2a7a", "#3634a3", "#4a48c4", "#5e5ce6", "#8e8cff", "#bdbcff", "#ecebff"] },
+      "habits-dark": { "role": "secondary", "displayName": "Habit Green (dark)", "canonical": "#30d158" },
+      "recurring-dark": { "role": "secondary", "displayName": "Recurring Blue (dark)", "canonical": "#64d2ff" },
+      "finance-dark": { "role": "secondary", "displayName": "Finance Teal (dark)", "canonical": "#63e6e2" },
+      "vault-dark": { "role": "secondary", "displayName": "Vault Orange (dark)", "canonical": "#ff9f0a" },
+      "alert-red-dark": { "role": "tertiary", "displayName": "System Red text (dark)", "canonical": "#ff6961" },
+      "alert-red-ring-dark": { "role": "tertiary", "displayName": "System Red vivid (dark)", "canonical": "#ff453a" },
+      "series-in-dark": { "role": "tertiary", "displayName": "Cashflow In (dark)", "canonical": "#20a8a1" },
+      "series-out-dark": { "role": "tertiary", "displayName": "Cashflow Out (dark)", "canonical": "#f0567a" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Large Title", "purpose": "One per tab, the page heading; also the total balance. 30px under 720px." },
+      "headline": { "displayName": "Title 1", "purpose": "The 'A seguir' event title." },
+      "title-2": { "displayName": "Title 2", "purpose": "Ring legend values, preview stats, quiet-state headings." },
+      "title": { "displayName": "Title 3", "purpose": "Section titles (at 700) and habit/goal card names." },
+      "card-title": { "displayName": "Headline", "purpose": "Card headers, sheet titles, empty-state titles." },
+      "body": { "displayName": "Body", "purpose": "Default text, 15px." },
+      "callout": { "displayName": "Callout", "purpose": "Page sublines, row trails, button labels." },
+      "footnote": { "displayName": "Footnote", "purpose": "Metadata, field labels, card links." },
+      "caption": { "displayName": "Caption", "purpose": "Pills, event titles, chart ticks." },
+      "label": { "displayName": "Group Header", "purpose": "Uppercase grouped-list section headers only (iOS Settings idiom)." },
+      "mono": { "displayName": "Mono", "purpose": "TOTP secrets, recovery codes, generated and revealed passwords." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 1px rgba(0, 0, 0, 0.03), 0 2px 10px rgba(0, 0, 0, 0.04)", "purpose": "Resting cards and lists in light mode; none in dark." },
+      { "name": "float", "value": "0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06)", "purpose": "Dock, toasts, tooltips, hovered calendar events. Dark: 0 12px 40px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.5)." },
+      { "name": "sheet", "value": "0 24px 80px rgba(0, 0, 0, 0.22)", "purpose": "Modal sheets and the AI panel. Dark: 0 30px 100px rgba(0,0,0,0.7)." },
+      { "name": "segment-selected", "value": "0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04)", "purpose": "The selected segment of a segmented control." },
+      { "name": "focus-ring", "value": "0 0 0 3px color-mix(in srgb, var(--tint) 40%, transparent)", "purpose": "Focused inputs, search and money fields. Global :focus-visible uses a 3px outline at 55%, offset 2px." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "All entrances and state transitions (page, sheet, toast, event, bubble, panel)." },
+      { "name": "ease-spring", "value": "cubic-bezier(0.34, 1.56, 0.64, 1)", "purpose": "Reserved for rings, check pop, badge and direct-manipulation feedback (press, hover scale, toggles)." },
+      { "name": "ease-in-out", "value": "cubic-bezier(0.65, 0, 0.35, 1)", "purpose": "Looping ambient motion: next-up pulse dot, typing dots." },
+      { "name": "dur-fast", "value": "160ms", "purpose": "Hover and colour changes." },
+      { "name": "dur", "value": "280ms", "purpose": "Default transitions, spring presses." },
+      { "name": "dur-slow", "value": "620ms", "purpose": "Page entrance." },
+      { "name": "ring-fill", "value": "1400ms ease-spring, 90ms stagger", "purpose": "Activity ring arcs filling." },
+      { "name": "reduced-motion", "value": "1ms", "purpose": "All animations and transitions collapse; ring glow and burst removed." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "720px" },
+      { "name": "login-stack", "value": "820px" },
+      { "name": "settings-stack", "value": "900px" },
+      { "name": "tablet", "value": "960px" },
+      { "name": "desktop-narrow", "value": "1080px" },
+      { "name": "page-max", "value": "1240px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Indigo capsule for the single main action of a view.",
+      "html": "<button class=\"ds-btn ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>Novo evento</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; border: 0; font-family: var(--font-text); font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), transform 160ms cubic-bezier(0.16,1,0.3,1); } .ds-btn:active { transform: scale(0.97); } .ds-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--tint, #5856d6) 55%, transparent); outline-offset: 2px; } .ds-btn-primary { background: var(--tint-fill, #5856d6); color: var(--on-tint, #fff); } .ds-btn-primary:hover { background: var(--tint-hover, #4a48c4); }"
+    },
+    {
+      "name": "Tinted Button",
+      "kind": "button",
+      "refersTo": "button-tinted",
+      "description": "Indigo-wash capsule for secondary calls to action.",
+      "html": "<button class=\"ds-btn-tinted\">Plano de estudos</button>",
+      "css": ".ds-btn-tinted { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--tint-soft, rgba(88,86,214,0.12)); color: var(--tint, #5856d6); font-family: var(--font-text); font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 160ms, transform 160ms; } .ds-btn-tinted:hover { background: color-mix(in srgb, var(--tint, #5856d6) 24%, transparent); } .ds-btn-tinted:active { transform: scale(0.97); } .ds-btn-tinted:focus-visible { outline: 3px solid color-mix(in srgb, var(--tint, #5856d6) 55%, transparent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Grey Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Default neutral capsule (e.g. 'Hoje', cancel).",
+      "html": "<button class=\"ds-btn-grey\">Hoje</button>",
+      "css": ".ds-btn-grey { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--fill, rgba(118,118,128,0.12)); color: var(--label, #000); font-family: var(--font-text); font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 160ms, transform 160ms; } .ds-btn-grey:hover { background: var(--fill-strong, rgba(118,118,128,0.2)); } .ds-btn-grey:active { transform: scale(0.97); } .ds-btn-grey:focus-visible { outline: 3px solid color-mix(in srgb, var(--tint, #5856d6) 55%, transparent); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Borderless grey field that lifts to surface with an indigo ring on focus.",
+      "html": "<label class=\"ds-field\"><span>Título</span><input class=\"ds-input\" placeholder=\"Ex.: Academia\" /></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font-family: var(--font-text); } .ds-field > span { font-size: 0.8125rem; font-weight: 500; color: var(--label-2, rgba(60,60,67,0.82)); } .ds-input { width: 100%; height: 40px; padding: 0 12px; border-radius: 9px; border: 0.5px solid transparent; background: var(--fill, rgba(118,118,128,0.12)); color: var(--label, #000); font: inherit; font-size: 0.9375rem; outline: none; caret-color: var(--tint, #5856d6); transition: background-color 160ms, box-shadow 160ms; } .ds-input::placeholder { color: var(--label-3, rgba(60,60,67,0.62)); } .ds-input:focus { background: var(--surface, #fff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint, #5856d6) 40%, transparent); }"
+    },
+    {
+      "name": "Dock",
+      "kind": "nav",
+      "refersTo": "dock",
+      "description": "Translucent bottom tab dock, present on every width.",
+      "html": "<nav class=\"ds-dock\"><a class=\"active\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Início</span></a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/></svg><span>Rotina</span></a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg><span>Cofre</span></a></nav>",
+      "css": ".ds-dock { display: inline-flex; gap: 2px; padding: 6px; height: 68px; border-radius: 22px; background: var(--dock-bg, rgba(250,250,252,0.72)); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 0.5px solid var(--separator, rgba(60,60,67,0.16)); box-shadow: var(--shadow-float, 0 10px 30px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.06)); font-family: var(--font-text); } .ds-dock a { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; min-width: 76px; padding: 0 10px; border-radius: 16px; color: var(--label-3, rgba(60,60,67,0.62)); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.01em; text-decoration: none; transition: color 160ms, background-color 160ms; } .ds-dock a:hover { color: var(--label, #000); background: var(--fill, rgba(118,118,128,0.12)); } .ds-dock a:focus-visible { outline: 3px solid color-mix(in srgb, var(--tint, #5856d6) 55%, transparent); outline-offset: 2px; } .ds-dock a.active { color: var(--tint, #5856d6); } .ds-dock a.active::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; } .ds-dock a svg { transition: transform 280ms cubic-bezier(0.34,1.56,0.64,1); } .ds-dock a:active svg { transform: scale(0.86); }"
+    },
+    {
+      "name": "Grouped List Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Inset grouped card with module header and hairline rows.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-head\"><span class=\"ds-module\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.9 5.8L20 10l-5 3.6L16.5 20 12 16.5 7.5 20 9 13.6 4 10l6.1-1.2z\"/></svg>Hábitos de hoje</span><span class=\"ds-count\">1/2</span></div><div class=\"ds-row\"><span class=\"ds-title\">Leitura</span><span class=\"ds-trail\">2 dias</span></div><div class=\"ds-row\"><span class=\"ds-title\">Caminhada</span><span class=\"ds-trail\">3 sem.</span></div></article>",
+      "css": ".ds-card { background: var(--surface, #fff); border-radius: 16px; box-shadow: var(--shadow-card, 0 1px 1px rgba(0,0,0,0.03), 0 2px 10px rgba(0,0,0,0.04)); padding: 20px; font-family: var(--font-text); color: var(--label, #000); max-width: 420px; } .ds-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; } .ds-module { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--c-habits, #248a3d); } .ds-count { font-size: 0.8125rem; color: var(--label-2, rgba(60,60,67,0.82)); font-variant-numeric: tabular-nums; } .ds-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 50px; } .ds-row + .ds-row::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 0.5px; background: var(--separator, rgba(60,60,67,0.16)); } .ds-title { flex: 1; font-weight: 500; font-size: 0.9375rem; } .ds-trail { font-size: 0.875rem; color: var(--label-2, rgba(60,60,67,0.82)); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Pill",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "Small capsule status label; tinted variants use a 16-18% wash with the text tone.",
+      "html": "<span class=\"ds-pill\">Tarefa</span> <span class=\"ds-pill ds-pill-indigo\">em 28 min</span> <span class=\"ds-pill ds-pill-red\">Importante</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; font-family: var(--font-text); font-size: 0.75rem; font-weight: 600; background: var(--fill, rgba(118,118,128,0.12)); color: var(--label-2, rgba(60,60,67,0.82)); white-space: nowrap; font-variant-numeric: tabular-nums; } .ds-pill-indigo { background: var(--tint-soft, rgba(88,86,214,0.12)); color: var(--tint, #5856d6); } .ds-pill-red { background: color-mix(in srgb, var(--c-red-ring, #ff3b30) 16%, transparent); color: var(--c-red, #d70015); }"
+    },
+    {
+      "name": "Check Circle",
+      "kind": "custom",
+      "refersTo": "check",
+      "description": "Reminders-style completion circle; fills with the item's colour and pops on a spring.",
+      "html": "<button class=\"ds-check\" aria-pressed=\"false\" aria-label=\"Concluir\" onclick=\"this.classList.toggle('on');this.setAttribute('aria-pressed',this.classList.contains('on'))\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6L9 17l-5-5\"/></svg></button>",
+      "css": ".ds-check { --c: var(--c-habits-ring, #34c759); width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1.75px solid var(--label-4, rgba(60,60,67,0.3)); background: transparent; display: grid; place-items: center; cursor: pointer; transition: border-color 160ms, background-color 280ms cubic-bezier(0.34,1.56,0.64,1), transform 280ms cubic-bezier(0.34,1.56,0.64,1); } .ds-check:hover { border-color: var(--c); } .ds-check:active { transform: scale(1.2); } .ds-check:focus-visible { outline: 3px solid color-mix(in srgb, var(--tint, #5856d6) 55%, transparent); outline-offset: 2px; } .ds-check svg { color: #fff; opacity: 0; transform: scale(0.4); transition: opacity 160ms, transform 280ms cubic-bezier(0.34,1.56,0.64,1); } .ds-check.on { background: var(--c); border-color: var(--c); } .ds-check.on svg { opacity: 1; transform: scale(1); }"
+    },
+    {
+      "name": "Activity Rings",
+      "kind": "custom",
+      "refersTo": "rings",
+      "description": "Signature concentric weekly-goal rings on same-hue 20% tracks; arcs fill on a spring.",
+      "html": "<div class=\"ds-rings\"><svg width=\"168\" height=\"168\" viewBox=\"0 0 168 168\"><g style=\"color: var(--tint, #5856d6)\"><circle cx=\"84\" cy=\"84\" r=\"76\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.2\" stroke-width=\"16\"/><circle class=\"ds-arc\" cx=\"84\" cy=\"84\" r=\"76\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-dasharray=\"477.5\" stroke-dashoffset=\"224.4\" transform=\"rotate(-90 84 84)\"/></g><g style=\"color: var(--c-habits-ring, #34c759)\"><circle cx=\"84\" cy=\"84\" r=\"56\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.2\" stroke-width=\"16\"/><circle class=\"ds-arc\" cx=\"84\" cy=\"84\" r=\"56\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-dasharray=\"351.9\" stroke-dashoffset=\"123.2\" transform=\"rotate(-90 84 84)\"/></g><g style=\"color: var(--c-recurring-ring, #32ade6)\"><circle cx=\"84\" cy=\"84\" r=\"36\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.2\" stroke-width=\"16\"/><circle class=\"ds-arc\" cx=\"84\" cy=\"84\" r=\"36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-dasharray=\"226.2\" stroke-dashoffset=\"158.3\" transform=\"rotate(-90 84 84)\"/></g></svg><div class=\"ds-legend\"><div><span>Total</span><b style=\"color: var(--tint, #5856d6)\">53%</b></div><div><span>Hábitos</span><b style=\"color: var(--c-habits, #248a3d)\">65%</b></div><div><span>Agenda recorrente</span><b style=\"color: var(--c-recurring, #0071a4)\">30%</b></div></div></div>",
+      "css": ".ds-rings { display: flex; align-items: center; gap: 24px; font-family: var(--font-text); } .ds-rings svg { display: block; overflow: visible; } .ds-arc { transition: stroke-dashoffset 1400ms cubic-bezier(0.34,1.56,0.64,1); } .ds-legend { display: grid; gap: 12px; } .ds-legend div { display: grid; gap: 1px; } .ds-legend span { font-size: 0.8125rem; font-weight: 600; color: var(--label-2, rgba(60,60,67,0.82)); } .ds-legend b { font-family: var(--font-display); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Native Citizen",
+    "overview": "PlanLifeDRB behaves as if Apple had shipped it alongside Calendar and Health. Every surface is a grouped inset card floating on a cool grey ground (pure black in dark), every tab opens with a bold Large Title, type is the platform's own system face, and progress is told with Activity-style concentric rings. The interface does not invent a brand; it earns trust by being indistinguishable from the operating system it lives beside.\n\nDensity is moderate and list-driven: hairline-separated rows, generous 16-20px card padding, a 16px gutter between cards. One indigo tint carries every action and selection; each life module (routine, habits, recurring agenda, finance, vault) is identified by its own Health-style category hue, which colors its card header, icon tiles, rings and bars but never its buttons. Motion is expressive in exactly one place, the rings closing with a spring and a particle burst at 100%, and calm everywhere else.\n\nThe world refuses the generic SaaS dashboard: no sidebar, no KPI tile wall. Navigation is a translucent blurred dock centered at the bottom on every width, with a floating AI orb at bottom-right.",
+    "keyCharacteristics": [
+      "Grouped inset cards (16px radius) on a cool grey or pure black ground.",
+      "System font stack, Large Title per tab, tabular numerals for every figure.",
+      "One indigo action tint; module hues identify, never act.",
+      "0.5px hairlines instead of borders; shadows nearly invisible in light, absent in dark.",
+      "Activity rings as the signature, spring reserved for direct feedback.",
+      "Translucent dock and sheets (backdrop blur + saturate) as the only glass."
+    ],
+    "rules": [
+      { "name": "The One Tint Rule", "body": "Indigo is the only colour that means \"act\" or \"selected\". A module hue never fills a button; it colours headers, icon tiles, rings, bars and dots.", "section": "colors" },
+      { "name": "The Two-Tone Hue Rule", "body": "Every category hue has a text tone and a ring tone. In light mode text uses the darker tone (AA on white) and fills, rings and dots use the vivid tone; in dark mode the two converge on the vivid tone.", "section": "colors" },
+      { "name": "The Tinted Wash Rule", "body": "Coloured backgrounds are the hue mixed 9-22% into the surface or transparent (event blocks, next-up card, pills, alert strip, status boxes). Solid hue behind text is limited to icon tiles, filled checks and today's date circle, always with a white glyph.", "section": "colors" },
+      { "name": "The Red Means Now Rule", "body": "System red is time and danger: today, the now-line, badges, overdue, over budget. It is never decorative.", "section": "colors" },
+      { "name": "The Large Title Rule", "body": "Each tab opens with exactly one Large Title and a callout subline. Nothing else uses display size except the balance figure.", "section": "typography" },
+      { "name": "The Tabular Rule", "body": "Every number that can change (times, fractions, percentages, money, badges, OTP digits) is set in tabular numerals.", "section": "typography" },
+      { "name": "The Flat-In-The-Dark Rule", "body": "Resting surfaces never cast a shadow in dark mode. If something needs separation there, step the surface, not the shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do open every tab with one 34px bold Large Title and a callout subline.",
+      "Do put content in 16px-radius grouped cards on the grey (light) or black (dark) ground, 16px apart.",
+      "Do use indigo for every primary action, selection, link and focus ring.",
+      "Do identify a module by its category hue in the card header, icon tile, ring and bar, using the text tone for text and the ring tone for fills.",
+      "Do separate rows with 0.5px hairlines inset from the leading edge.",
+      "Do set every changing number in tabular numerals.",
+      "Do use exponential ease-out for entrances and keep the spring for rings, checks, badges and press feedback.",
+      "Do keep the cashflow chart's legend, 2px gap, tooltip and sr-only table whenever the series colours are shown."
+    ],
+    "donts": [
+      "Don't build a sidebar with KPI tiles; navigation is the bottom dock on every width.",
+      "Don't fill a button with a module hue; only indigo acts.",
+      "Don't use a ring tone (habits-ring, vault-ring, etc.) for text on white.",
+      "Don't give cards borders or shadows in dark mode.",
+      "Don't use system red for decoration; it marks today, now, alerts and destruction.",
+      "Don't use the 3px leading colour bar outside calendar event blocks.",
+      "Don't add glass beyond the dock, sheet headers and AI panel, or multi-hue gradients beyond the AI orb.",
+      "Don't fabricate a logo or brand mark; the product has none."
+    ]
+  }
+}

@@ -1,0 +1,461 @@
+/* PlanLifeDRB — tokens. Mundo: "Vidro calmo" (reformulação inspirada no Corbel, dez/2026).
+   Fonte da verdade: apps/web/DESIGN.md · especificação: docs/design/reformulacao-visual.md
+
+   Camadas:
+   1. Escala (tipo, raio, espaço, movimento) — igual em tudo.
+   2. Tema (claro/escuro) — neutros, vidro, tinta, status e matizes de módulo.
+   3. Paleta (mono, pastel, ocean, sage) — acento, manchas do fundo, tiles KPI, cartão de destaque.
+      Status e matizes de módulo NÃO mudam com a paleta (o significado é o mesmo em todas). */
+
+/* Variáveis animáveis (abas em pílula: bordas esquerda/direita animadas separadamente). */
+@property --pl {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --pr {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root {
+  --font-text: 'Urbanist', 'Avenir Next', Avenir, 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Urbanist', 'Avenir Next', Avenir, 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+
+  /* escala tipográfica — base 14px peso 500 */
+  --t-large: clamp(1.75rem, 1.25rem + 1.3vw, 2.375rem); /* 28–38 — título de página */
+  --t-title1: 1.75rem;   /* 28 */
+  --t-title2: 1.375rem;  /* 22 */
+  --t-title3: 1.125rem;  /* 18 */
+  --t-headline: 0.9375rem; /* 15 semibold — título de cartão */
+  --t-body: 0.875rem;    /* 14 */
+  --t-callout: 0.875rem; /* 14 */
+  --t-footnote: 0.8125rem; /* 13 */
+  --t-caption: 0.75rem;  /* 12 */
+  --t-caption2: 0.6875rem; /* 11 */
+  --t-kpi: 2rem;         /* 32 — número do tile */
+
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;          /* inputs, painéis internos */
+  --r-lg: 22px;          /* painéis de vidro (cartões) */
+  --r-xl: 26px;          /* folhas, painel da IA */
+  --r-pill: 999px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* Entrada rápida que assenta devagar, sem overshoot. A mola fica só para o check e o selo. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 160ms;
+  --dur: 280ms;
+  --dur-slow: 620ms;
+  --dur-enter: 760ms;
+
+  --control-h: 40px;     /* botões, inputs, segmentado */
+  --dock-w: 64px;        /* dock vertical (≥ 1024px) */
+  --dock-h: 64px;        /* barra inferior (< 1024px) */
+  --page-max: 1320px;
+
+  --icon-stroke-sm: 2.25;
+  --icon-stroke: 2;
+  --icon-stroke-lg: 1.75;
+  --icon-stroke-xl: 1.5;
+
+  /* Categorias de gráfico (donut de gastos): fixas em todas as paletas; sempre com legenda e %. */
+  --cat-1: #5856d6;
+  --cat-2: #0c9e98;
+  --cat-3: #e39b19;
+  --cat-4: #e8456b;
+  --cat-5: #32ade6;
+  --cat-6: #8e8e93;
+}
+
+/* ===================================================================== CLARO (paleta mono = padrão) */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #eceef1;
+  --blob-a: #d6dbe4;
+  --blob-b: #ece3d8;
+  --blob-c: #d9e6df;
+
+  --surface: #ffffff;            /* opaco: folhas, washes, controles internos */
+  --surface-raised: #ffffff;
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.74);
+  --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.72);
+  --shadow-glass: 0 1px 2px rgba(16, 18, 27, 0.04), 0 22px 50px -24px rgba(16, 18, 27, 0.22);
+  --well: rgba(20, 22, 30, 0.06);
+
+  --fill: rgba(20, 22, 30, 0.06);
+  --fill-strong: rgba(20, 22, 30, 0.11);
+  --separator: rgba(40, 42, 52, 0.12);
+  --separator-strong: rgba(40, 42, 52, 0.22);
+  --label: #121216;
+  --label-2: rgba(40, 42, 52, 0.84);   /* ~7:1 no vidro */
+  --label-3: rgba(40, 42, 52, 0.72);   /* ~5.4:1 no vidro */
+  --label-4: rgba(40, 42, 52, 0.28);   /* só contornos decorativos */
+
+  /* Tinta: cápsula escura do dock, toasts, tooltips e botão "ink". */
+  --ink: #141418;
+  --on-ink: #ffffff;
+  --on-ink-2: rgba(255, 255, 255, 0.64);
+  --ink-hover: rgba(255, 255, 255, 0.12);
+  --ink-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --tab-pill: #141418;
+  --on-tab-pill: #ffffff;
+
+  /* Acento (paleta) */
+  --tint: #17171b;
+  --tint-fill: #17171b;
+  --tint-hover: #000000;
+  --tint-soft: rgba(23, 23, 27, 0.08);
+  --on-tint: #ffffff;
+  --on-solid: #ffffff;
+  --focus-ring: var(--tint);
+  /* Texto no tom do acento sobre --tint-soft (etapa 7): acento 70% + --label. Declarado só aqui; como o
+     :root é o mesmo <html> que recebe data-theme/data-palette, acompanha tema e paleta. ≥ 4.5:1 nas 8 combinações. */
+  --tint-text: color-mix(in srgb, var(--tint) 70%, var(--label));
+
+  /* Tiles KPI (texto escuro sempre) */
+  --tile-1: #cfe6fb;   /* céu */
+  --tile-2: #cdeedd;   /* menta */
+  --tile-3: #e6f2b4;   /* limão */
+  --tile-4: #fbd4c9;   /* coral */
+  --on-tile: #111114;
+  --on-tile-2: rgba(17, 17, 20, 0.7);
+
+  /* Cartão de destaque ("ocean") e medidor */
+  --feature-a: #121316;
+  --feature-b: #262830;
+  --on-feature: #ffffff;
+  --on-feature-2: rgba(255, 255, 255, 0.66);
+  --gauge-a: #eeeef2;
+  --gauge-b: #8f95a1;
+
+  /* Orb da IA (gradiente da paleta) */
+  --orb-hi: #5a5a62;
+  --orb-mid: #1d1d22;
+  --orb-lo: #000000;
+  --on-orb: #ffffff;
+
+  /* Matizes de módulo e status — iguais em todas as paletas (ver DESIGN.md › Cores). */
+  --c-routine: #5856d6;
+  --c-habits: #1d7d36;
+  --c-habits-solid: #1d7d36;
+  --c-habits-ring: #34c759;
+  --c-recurring: #0071a4;
+  --c-recurring-ring: #32ade6;
+  --c-finance: #0a7671;
+  --c-finance-ring: #00c7be;
+  --c-vault: #ad4a00;       /* laranja-queimado do Cofre (aprovado pelo dono) */
+  --c-vault-solid: #ad4a00;
+  --c-vault-ring: #ff9500;
+  --c-red: #c50012;
+  --c-red-solid: #d70015;
+  --c-red-ring: #ff3b30;
+  --c-amber: #a05a00;
+  --c-pink: #d30f45;
+
+  --success: var(--c-habits);
+  --success-ring: var(--c-habits-ring);
+  --warning: var(--c-vault);
+  --warning-ring: var(--c-vault-ring);
+  --danger: var(--c-red);
+  --danger-ring: var(--c-red-ring);
+  --info: var(--c-recurring);
+  --up: #0f6a31;            /* selo de variação favorável (sobre tile/vidro) */
+  --down: #a3121f;          /* selo desfavorável */
+  --toast-ok: #34c759;      /* círculo menta do toast */
+
+  --tile-wash: 14%;
+  --tile-ink: 55%;
+  --tile-ink-base: #000000;
+
+  --series-in: #0c9e98;
+  --series-out: #e8456b;
+
+  --shadow-card: var(--shadow-glass);
+  --shadow-float: 0 14px 34px -10px rgba(16, 18, 27, 0.28), 0 2px 6px rgba(16, 18, 27, 0.08);
+  --shadow-sheet: 0 30px 90px -20px rgba(16, 18, 27, 0.35);
+  --dock-bg: var(--ink);
+  --scrim: rgba(16, 18, 27, 0.28);
+  --selection: color-mix(in srgb, var(--tint) 22%, transparent);
+  --heat-0: rgba(20, 22, 30, 0.07);
+}
+
+/* ===================================================================== ESCURO (paleta mono) */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0b0d;
+  --blob-a: #1f232a;
+  --blob-b: #28231d;
+  --blob-c: #1b2621;
+
+  --surface: #17171a;
+  --surface-raised: #222226;
+  --glass: rgba(255, 255, 255, 0.055);
+  --glass-strong: rgba(255, 255, 255, 0.085);
+  --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-glass: 0 24px 50px -24px rgba(0, 0, 0, 0.8);
+  --well: rgba(255, 255, 255, 0.07);
+
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-strong: rgba(255, 255, 255, 0.14);
+  --separator: rgba(255, 255, 255, 0.1);
+  --separator-strong: rgba(255, 255, 255, 0.18);
+  --label: #f5f5f7;
+  --label-2: rgba(235, 235, 245, 0.74);
+  --label-3: rgba(235, 235, 245, 0.62);
+  --label-4: rgba(235, 235, 245, 0.24);
+
+  --ink: #1d1d21;
+  --on-ink: #ffffff;
+  --on-ink-2: rgba(255, 255, 255, 0.62);
+  --ink-hover: rgba(255, 255, 255, 0.1);
+  --ink-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --tab-pill: #f2f2f4;
+  --on-tab-pill: #121216;
+
+  --tint: #f2f2f4;
+  --tint-fill: #f2f2f4;
+  --tint-hover: #d9d9de;
+  --tint-soft: rgba(242, 242, 244, 0.12);
+  --on-tint: #121216;
+  --on-solid: #ffffff;
+  --focus-ring: var(--tint);
+
+  --tile-1: #a9d2f5;
+  --tile-2: #a8e2c6;
+  --tile-3: #d3e88f;
+  --tile-4: #f2b3a2;
+  --on-tile: #0d0d10;
+  --on-tile-2: rgba(13, 13, 16, 0.72);
+
+  --feature-a: #1b1c20;
+  --feature-b: #2c2e35;
+  --gauge-a: #ffffff;
+  --gauge-b: #8d929c;
+
+  --orb-hi: #ffffff;
+  --orb-mid: #c9c9cf;
+  --orb-lo: #8e8e96;
+  --on-orb: #121216;
+
+  --c-routine: #8e8cff;
+  --c-habits: #30d158;
+  --c-habits-solid: #1f7d37;
+  --c-habits-ring: #30d158;
+  --c-recurring: #64d2ff;
+  --c-recurring-ring: #64d2ff;
+  --c-finance: #63e6e2;
+  --c-finance-ring: #63e6e2;
+  --c-vault: #ff9f0a;
+  --c-vault-solid: #b85200;
+  --c-vault-ring: #ff9f0a;
+  --c-red: #ff6961;
+  --c-red-solid: #d0291f;
+  --c-red-ring: #ff453a;
+  --c-amber: #ffd60a;
+  --c-pink: #ff6482;
+  --up: #0f6a31;
+  --down: #a3121f;
+
+  --tile-wash: 20%;
+  --tile-ink: 60%;
+  --tile-ink-base: #ffffff;
+
+  --series-in: #20a8a1;
+  --series-out: #f0567a;
+
+  --shadow-card: var(--shadow-glass);
+  --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-sheet: 0 30px 100px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --heat-0: rgba(255, 255, 255, 0.07);
+}
+
+/* ===================================================================== PALETAS
+   Só acento, manchas, tiles, cartão de destaque, medidor e orb. "mono" = valores acima. */
+
+/* ---- pastel (herda o índigo original do PlanLife) */
+[data-theme='light'][data-palette='pastel'] {
+  --bg: #efeef6;
+  --blob-a: #d9d5ff;
+  --blob-b: #ffd9ca;
+  --blob-c: #c9eedc;
+  --tint: #5856d6;
+  --tint-fill: #5856d6;
+  --tint-hover: #4846c2;
+  --tint-soft: rgba(88, 86, 214, 0.12);
+  --on-tint: #ffffff;
+  --tile-1: #d7d9ff;
+  --tile-2: #c8efdc;
+  --tile-3: #f8efb6;
+  --tile-4: #ffd3c7;
+  --feature-a: #25245e;
+  --feature-b: #4a3d98;
+  --gauge-a: #c4c2ff;
+  --gauge-b: #ffc4b2;
+  --orb-hi: #8e8cff;
+  --orb-mid: #5856d6;
+  --orb-lo: #3634a3;
+  --on-orb: #ffffff;
+}
+[data-theme='dark'][data-palette='pastel'] {
+  --bg: #0c0b12;
+  --blob-a: #29254a;
+  --blob-b: #382822;
+  --blob-c: #1d362c;
+  --tint: #a5a3ff;
+  --tint-fill: #5e5ce6;
+  --tint-hover: #4f4dd8;
+  --tint-soft: rgba(125, 122, 255, 0.18);
+  --on-tint: #ffffff;
+  --tab-pill: #e9e8ff;
+  --on-tab-pill: #1b1a3d;
+  --tile-1: #b5b8f7;
+  --tile-2: #a3e0c4;
+  --tile-3: #ebdf8f;
+  --tile-4: #f5b3a2;
+  --feature-a: #1c1b46;
+  --feature-b: #3a2f78;
+  --gauge-a: #a5a3ff;
+  --gauge-b: #ffb59e;
+  --orb-hi: #a5a3ff;
+  --orb-mid: #5e5ce6;
+  --orb-lo: #36349f;
+  --on-orb: #ffffff;
+}
+
+/* ---- ocean */
+[data-theme='light'][data-palette='ocean'] {
+  --bg: #eaf0f5;
+  --blob-a: #bfe0ff;
+  --blob-b: #c3eee8;
+  --blob-c: #d4daff;
+  --tint: #1d5fbf;
+  --tint-fill: #1d5fbf;
+  --tint-hover: #174f9f;
+  --tint-soft: rgba(29, 95, 191, 0.12);
+  --on-tint: #ffffff;
+  --tile-1: #c6e4ff;
+  --tile-2: #c1eee5;
+  --tile-3: #e2f0bf;
+  --tile-4: #ffd6cc;
+  --feature-a: #0a2340;
+  --feature-b: #0f4d70;
+  --gauge-a: #63d4ff;
+  --gauge-b: #7ff0cf;
+  --orb-hi: #7ab8ff;
+  --orb-mid: #1d5fbf;
+  --orb-lo: #0d3a7a;
+  --on-orb: #ffffff;
+}
+[data-theme='dark'][data-palette='ocean'] {
+  --bg: #070b10;
+  --blob-a: #10283f;
+  --blob-b: #0f3330;
+  --blob-c: #1b2045;
+  --tint: #7cb6ff;
+  --tint-fill: #2f6fd0;
+  --tint-hover: #2a62b8;
+  --tint-soft: rgba(124, 182, 255, 0.16);
+  --on-tint: #ffffff;
+  --tab-pill: #e3f0ff;
+  --on-tab-pill: #0a2340;
+  --tile-1: #a4cff5;
+  --tile-2: #9fe0d3;
+  --tile-3: #cde39b;
+  --tile-4: #f4b6a6;
+  --feature-a: #0a1f36;
+  --feature-b: #0d4060;
+  --gauge-a: #63d4ff;
+  --gauge-b: #7ff0cf;
+  --orb-hi: #7cb6ff;
+  --orb-mid: #2f6fd0;
+  --orb-lo: #123f80;
+  --on-orb: #ffffff;
+}
+
+/* ---- sage */
+[data-theme='light'][data-palette='sage'] {
+  --bg: #eef0ea;
+  --blob-a: #d5e6cd;
+  --blob-b: #efe4c9;
+  --blob-c: #d0e4dd;
+  --tint: #3c6a4c;
+  --tint-fill: #3c6a4c;
+  --tint-hover: #2f573d;
+  --tint-soft: rgba(60, 106, 76, 0.12);
+  --on-tint: #ffffff;
+  --tile-1: #d2e7cf;
+  --tile-2: #cfe9e0;
+  --tile-3: #ecf0c4;
+  --tile-4: #f6d3c5;
+  --feature-a: #1b2a21;
+  --feature-b: #2f4a39;
+  --gauge-a: #bfe0b3;
+  --gauge-b: #f0d9a0;
+  --orb-hi: #8fc1a0;
+  --orb-mid: #3c6a4c;
+  --orb-lo: #1f3d2a;
+  --on-orb: #ffffff;
+}
+[data-theme='dark'][data-palette='sage'] {
+  --bg: #0a0c0a;
+  --blob-a: #1c2a20;
+  --blob-b: #2b2719;
+  --blob-c: #17282a;
+  --tint: #9fd0ad;
+  --tint-fill: #3d6b4c;
+  --tint-hover: #355d42;
+  --tint-soft: rgba(159, 208, 173, 0.16);
+  --on-tint: #ffffff;
+  --tab-pill: #e6f2e9;
+  --on-tab-pill: #1b2a21;
+  --tile-1: #b5d6b0;
+  --tile-2: #a9dccb;
+  --tile-3: #d6e3a1;
+  --tile-4: #eeb7a3;
+  --feature-a: #16221a;
+  --feature-b: #2a4232;
+  --gauge-a: #bfe0b3;
+  --gauge-b: #f0d9a0;
+  --orb-hi: #9fd0ad;
+  --orb-mid: #3d6b4c;
+  --orb-lo: #1f3d2a;
+  --on-orb: #ffffff;
+}
+
+/* ===================================================================== CONTRASTE ALTO (etapa 7)
+   Quem pede "mais contraste" no sistema recebe vidro opaco (sem as manchas vazando), contorno visível em todo
+   painel, separadores e textos secundários mais fortes. Vem depois de tema e paleta: mesma especificidade
+   (:root = [data-theme]) para os neutros, então a ordem decide; as paletas não mexem nesses tokens. O vidro vira
+   --surface (e não --bg) para o cartão continuar destacado do fundo. Medido nas 8 combinações (vidro opaco):
+   --label-3 ≥ 5.8:1, pílulas ≥ 6.8:1. */
+@media (prefers-contrast: more) {
+  :root {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+    --glass-edge: inset 0 0 0 1px var(--label-3);
+    --shadow-glass: none;
+    --separator: color-mix(in srgb, var(--label) 30%, transparent);
+    --separator-strong: color-mix(in srgb, var(--label) 45%, transparent);
+    --label-2: color-mix(in srgb, var(--label) 85%, transparent);
+    --label-3: color-mix(in srgb, var(--label) 65%, transparent);
+    --tint-text: color-mix(in srgb, var(--tint) 55%, var(--label));
+  }
+}

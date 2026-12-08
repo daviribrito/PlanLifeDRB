@@ -1,0 +1,231 @@
+/* PlanLifeDRB — Finanças na linguagem "Vidro calmo" (etapa 4).
+   Especificação: docs/design/reformulacao-visual.md §13 · cálculos: src/lib/finance-calc.ts
+   Base: faixa .kpi-band/.kpi e .widget-error do Início (home.css), .rt-error da Rotina, vidro de .card/.list (app.css).
+   Tons dos tiles por significado: saldo em vidro neutro, entradas céu (--tile-1), saídas coral (--tile-4), reserva limão
+   (--tile-3). Séries do gráfico: --series-in / --series-out (as mesmas do gráfico antigo e do /version). */
+
+/* ---------------------------------------------------------------- faixa KPI */
+.fin-kpi { margin-bottom: var(--s-4); }
+.fin-tile { grid-template-rows: auto 1fr auto; min-height: 148px; }
+.fin-tile[data-tone='sky'] { --tile: var(--tile-1); }
+.fin-tile[data-tone='lemon'] { --tile: var(--tile-3); }
+.fin-tile[data-tone='coral'] { --tile: var(--tile-4); }
+/* saldo: vidro neutro (o número leva a cor do sinal; pastel + verde/vermelho não passaria AA) */
+.fin-tile[data-tone='neutral'] {
+  background: var(--glass-strong);
+  color: var(--label);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
+}
+.fin-tile[data-tone='neutral'] .kpi-label,
+.fin-tile[data-tone='neutral'] .kpi-caption { color: var(--label-2); }
+.fin-tile[data-tone='neutral'] .kpi-label svg { color: var(--c-finance); }
+.fin-tile-label { display: inline-flex; align-items: center; gap: 6px; }
+.fin-tile .kpi-num { align-self: end; overflow: hidden; text-overflow: ellipsis; }
+.fin-tile .kpi-num.fin-pos { color: var(--c-habits); }
+.fin-tile .kpi-num.fin-neg { color: var(--c-red); }
+
+/* ---------------------------------------------------------------- cartões (vidro de .card) */
+.fin-card {
+  container-type: inline-size;
+  animation: card-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(120ms + var(--i, 7) * 60ms);
+}
+.fin .card-head h3 { font-size: var(--t-headline); font-weight: 650; }
+.fin-top { margin-top: 0; }
+.fin-mid { grid-template-columns: minmax(0, 1fr); }
+.fin-cats {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+  align-items: start;
+}
+.fin-bottom { align-items: start; }
+@media (max-width: 1080px) {
+  .fin-cats { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- fluxo de caixa (barras hachuradas com lente) */
+.cf-chart { position: relative; }
+.cf-legend {
+  display: flex;
+  gap: var(--s-4);
+  margin-bottom: var(--s-2);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--label-2);
+}
+.cf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cf-chart i.in { --s: var(--series-in); }
+.cf-chart i.out { --s: var(--series-out); }
+.cf-legend i, .cf-tip i { width: 10px; height: 10px; border-radius: 3px; background: var(--s); display: inline-block; }
+.cf-frame { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.cf-y {
+  position: relative;
+  min-width: 56px;
+  height: 196px;
+  margin-top: 28px;
+  font-size: var(--t-caption2);
+  font-weight: 600;
+  color: var(--label-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cf-y span { position: absolute; right: 0; transform: translateY(50%); white-space: nowrap; }
+.cf-plot { border-radius: var(--r-md); outline-offset: 4px; min-width: 0; }
+.cf-area { position: relative; height: 196px; margin-top: 28px; }
+.cf-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed var(--separator);
+  pointer-events: none;
+}
+.cf-grid.zero { border-top: 1px solid var(--separator-strong); }
+/* lente: coluna do mês em foco com o mesmo hachurado leve (--fill) usado no Início */
+.cf-lens {
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  border-radius: 12px;
+  background: repeating-linear-gradient(-45deg, var(--fill) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1px var(--separator);
+  pointer-events: none;
+  transition: left 420ms var(--ease-out);
+}
+.cf-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.cf-col i {
+  display: block;
+  width: min(22px, 32%);
+  height: var(--h);
+  border-radius: 7px 7px 3px 3px;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--s) 62%, transparent) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--s) 70%, transparent);
+  transform-origin: bottom;
+  animation: grow-y 760ms var(--ease-out) both;
+  animation-delay: inherit;
+  transition: background-color var(--dur) var(--ease-out);
+}
+.cf-col.on i { background: var(--s); box-shadow: 0 8px 18px -10px var(--s); }
+.cf-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--ink-edge), var(--shadow-float);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: left 420ms var(--ease-out), bottom 420ms var(--ease-out);
+}
+.cf-tip.start { transform: translateX(-24%); }
+.cf-tip.end { transform: translateX(-76%); }
+.cf-tip b { font-weight: 600; color: var(--on-ink-2); }
+.cf-tip > span { display: inline-flex; align-items: center; gap: 6px; }
+.cf-tip i { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--on-ink) 70%, transparent); }
+.cf-labels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-top: 8px;
+  font-size: var(--t-caption2);
+  font-weight: 600;
+  color: var(--label-3);
+  text-align: center;
+}
+.cf-labels .on { color: var(--label); }
+.cf-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- metas: medidor */
+.fin-meter { display: grid; gap: 6px; }
+.fin-meter-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+.fin-meter-head b { font-family: var(--font-display); font-size: var(--t-headline); font-weight: 700; }
+.fin-meter-track {
+  position: relative;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: repeating-linear-gradient(-45deg, var(--fill) 0 2px, transparent 2px 6px), var(--heat-0);
+  overflow: hidden;
+}
+.fin-meter-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--p);
+  min-width: 12px;
+  border-radius: inherit;
+  background: var(--m);
+  transform-origin: left;
+  animation: fin-fill 900ms var(--ease-out) 240ms both;
+}
+@keyframes fin-fill { from { transform: scaleX(0); } }
+
+/* ---------------------------------------------------------------- simulador */
+.fin-sim { gap: var(--s-4); }
+.field > .fin-sim-input {
+  position: relative;
+  display: block;
+  font-size: var(--t-body);
+  color: var(--label);
+}
+.fin-sim .fin-sim-input .input {
+  height: 44px;
+  border-radius: var(--r-md);
+  padding-left: 42px;
+  font-weight: 600;
+}
+.fin-sim .fin-sim-input.after .input { padding-left: 14px; padding-right: 36px; }
+.fin-sim-input .unit {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  color: var(--label-2);
+  pointer-events: none;
+}
+.fin-sim-input.after .unit { left: auto; right: 14px; }
+.fin-sim .btn { justify-self: start; }
+
+/* ---------------------------------------------------------------- lançamentos (vidro de .list) */
+.fin-tx .row { min-height: 56px; }
+.fin-tx .row .trail { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- celular */
+@media (max-width: 720px) {
+  .fin-tile { min-height: 132px; }
+  .cf-y { min-width: 44px; }
+  .cf-area, .cf-y { height: 168px; }
+  .cf-col { gap: 2px; padding: 0 2px; }
+  .cf-tip { padding: 6px 10px; }
+  .fin-sim .btn { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fin-card, .cf-col i, .fin-meter-track i { animation: none; }
+  .cf-lens, .cf-tip { transition: none; }
+}

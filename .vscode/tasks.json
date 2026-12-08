@@ -1,0 +1,76 @@
+{
+  "version": "2.0.0",
+  "options": {
+    "env": { "PATH": "${workspaceFolder}\\.tools\\node;${env:PATH}" }
+  },
+  "tasks": [
+    {
+      "label": "Dev: API + Web",
+      "dependsOn": ["Dev: API", "Dev: Web"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev: API",
+      "type": "shell",
+      "command": "npm run dev:api",
+      "isBackground": true,
+      "presentation": { "group": "dev", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev: Web",
+      "type": "shell",
+      "command": "npm run dev:web",
+      "isBackground": true,
+      "presentation": { "group": "dev", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Testes: API",
+      "type": "shell",
+      "command": "npm test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Testes: Supabase",
+      "type": "shell",
+      "command": "npm test -w supabase",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Testes: tudo (QA)",
+      "dependsOn": ["Typecheck", "Testes: API", "Testes: Supabase", "Build: Web"],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Validar: TESTVALIDATIONS.md",
+      "type": "shell",
+      "command": "npm run validate -w supabase",
+      "problemMatcher": []
+    },
+    {
+      "label": "Typecheck",
+      "type": "shell",
+      "command": "npm run typecheck",
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Build: Web",
+      "type": "shell",
+      "command": "npm run build:web",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Instalar dependências",
+      "type": "shell",
+      "command": "npm install",
+      "problemMatcher": []
+    }
+  ]
+}

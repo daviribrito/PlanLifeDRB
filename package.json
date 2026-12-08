@@ -1,0 +1,20 @@
+{
+  "name": "planlife-drb",
+  "private": true,
+  "version": "0.1.1",
+  "description": "PlanLifeDRB — Rotina, Agenda, Hábitos, Finanças e Cofre de Senhas com IA",
+  "workspaces": [
+    "apps/*",
+    "supabase"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "build:web": "npm run build -w apps/web",
+    "build-info": "tsx scripts/build-info.ts",
+    "sync-version": "tsx scripts/sync-version.ts",
+    "check:version": "tsx scripts/sync-version.ts --check",
+    "test": "npm test -w apps/api && npm test -w apps/web",
+    "typecheck": "npm run typecheck -w apps/api"
+  }
+}

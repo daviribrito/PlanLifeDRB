@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eceef1" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>PlanLifeDRB</title>
+    <script>
+      // Aplica tema e paleta antes do primeiro paint (evita flash). Paletas: ver src/lib/theme.ts.
+      (function () {
+        var d = document.documentElement;
+        var t = null, p = null;
+        try { t = localStorage.getItem('plan.theme'); p = localStorage.getItem('plan.palette'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        if (['mono', 'pastel', 'ocean', 'sage'].indexOf(p) < 0) p = 'mono';
+        d.dataset.theme = t;
+        d.dataset.palette = p;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

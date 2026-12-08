@@ -1,0 +1,927 @@
+/* ===================================================================== base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-color: var(--fill-strong) transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--label);
+  font-family: var(--font-text);
+  font-size: var(--t-body);
+  font-weight: 500;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
+}
+strong, b { font-weight: 650; }
+
+::selection {
+  background: var(--selection);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--fill-strong);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+h1, h2, h3, h4, p {
+  margin: 0;
+}
+h1, h2, h3 {
+  text-wrap: balance;
+}
+a {
+  color: var(--tint);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration: underline;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+input, select, textarea {
+  font: inherit;
+  color: inherit;
+  caret-color: var(--tint);
+}
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Ícones lucide: o traço acompanha o tamanho (atributo width que o lucide
+   renderiza), mantendo peso óptico constante. CSS vence o atributo
+   stroke-width, então não passe strokeWidth no JSX — ajuste aqui. */
+svg.lucide {
+  flex-shrink: 0;
+  stroke-width: var(--icon-stroke);
+}
+svg.lucide:is([width='10'], [width='12'], [width='14']) {
+  stroke-width: var(--icon-stroke-sm);
+}
+svg.lucide:is([width='20'], [width='22'], [width='24']) {
+  stroke-width: var(--icon-stroke-lg);
+}
+svg.lucide:is([width='28'], [width='32']) {
+  stroke-width: var(--icon-stroke-xl);
+}
+
+/* ===================================================================== tipografia */
+.large-title {
+  font-family: var(--font-display);
+  font-size: var(--t-large);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.title1 { font-family: var(--font-display); font-size: var(--t-title1); font-weight: 600; letter-spacing: -0.022em; line-height: 1.2; }
+.title2 { font-family: var(--font-display); font-size: var(--t-title2); font-weight: 600; letter-spacing: -0.018em; line-height: 1.25; }
+.title3 { font-size: var(--t-title3); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.headline { font-size: var(--t-headline); font-weight: 600; letter-spacing: -0.005em; }
+.callout { font-size: var(--t-callout); }
+.footnote { font-size: var(--t-footnote); }
+.caption { font-size: var(--t-caption); }
+.secondary { color: var(--label-2); }
+.tertiary { color: var(--label-3); }
+.danger-text { color: var(--c-red); }
+
+/* ===================================================================== app shell */
+/* Shell (dock, barra superior, fundo): styles/shell.css. Aqui só o espaço que ele reserva. */
+.app {
+  position: relative;
+  min-height: 100dvh;
+  padding-bottom: calc(var(--dock-h) + 40px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .app {
+    padding-left: calc(var(--dock-w) + 32px);
+    padding-bottom: 64px;
+  }
+}
+
+.page {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-8) 0;
+  animation: page-in var(--dur-slow) var(--ease-out) both;
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-6);
+  flex-wrap: wrap;
+}
+.page-head .sub {
+  margin-top: 2px;
+  color: var(--label-2);
+  font-size: var(--t-callout);
+}
+.page-head .actions {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin: var(--s-8) 0 var(--s-3);
+}
+.section-title:first-child {
+  margin-top: 0;
+}
+.section-title h2 {
+  font-size: var(--t-title3);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+/* ===================================================================== painéis de vidro (cards / listas) */
+/* Vidro: branco translúcido sobre o fundo com manchas, contorno interno claro de 1px e sombra longa e
+   difusa. Sem backdrop-filter nos cartões (custo): as manchas já são desfocadas. */
+.card {
+  background: var(--glass);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
+  padding: var(--s-5);
+  min-width: 0;
+}
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.card-head h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-headline);
+  font-weight: 600;
+}
+.card-head .module {
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--t-footnote);
+  color: var(--label-3);
+  font-weight: 500;
+}
+.card-link:hover {
+  color: var(--tint);
+  text-decoration: none;
+}
+
+.list {
+  background: var(--glass);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
+  overflow: hidden;
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 52px;
+  padding: 10px var(--s-4);
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.row + .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--row-inset, var(--s-4));
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+button.row,
+a.row {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+}
+button.row:hover,
+a.row:hover {
+  background: var(--fill);
+}
+.row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.row .title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .meta {
+  color: var(--label-2);
+  font-size: var(--t-footnote);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .trail {
+  color: var(--label-2);
+  font-size: var(--t-callout);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Tile suave: a cor vem de --tile (style={tile(cor)}); lavagem + glifo
+   escurecido (claro) / clareado (escuro). Contraste AA garantido para as
+   12 cores do usuário. */
+.icon-tile {
+  --tile: var(--tint);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tile) var(--tile-wash), var(--surface));
+  color: color-mix(in srgb, var(--tile) var(--tile-ink), var(--tile-ink-base));
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--tile) 22%, transparent);
+  flex-shrink: 0;
+}
+.icon-tile.lg {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+/* ===================================================================== botões */
+/* Botões pílula de 40px: padrão (vidro/fill), primary (acento), ink (tinta escura), ghost. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-h);
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: var(--fill);
+  color: var(--label);
+  font-size: var(--t-callout);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast);
+}
+.btn:hover {
+  background: var(--fill-strong);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn.primary {
+  background: var(--tint-fill);
+  color: var(--on-tint);
+}
+.btn.primary:hover {
+  background: var(--tint-hover);
+}
+.btn.tinted {
+  background: var(--tint-soft);
+  color: var(--tint-text);
+}
+.btn.tinted:hover {
+  background: color-mix(in srgb, var(--tint) 18%, transparent);
+}
+.btn.plain {
+  background: transparent;
+  color: var(--tint);
+  padding: 0 10px;
+}
+.btn.plain:hover {
+  background: var(--tint-soft);
+}
+.btn.destructive {
+  background: color-mix(in srgb, var(--danger-ring) 14%, transparent);
+  color: var(--danger);
+}
+.btn.glass {
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge), 0 6px 18px -10px rgba(16, 18, 27, 0.25);
+}
+.btn.glass:hover {
+  background: var(--surface);
+}
+.btn.ink {
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--ink-edge);
+}
+.btn.ink:hover {
+  background: color-mix(in srgb, var(--ink) 86%, var(--on-ink));
+}
+.btn.ghost {
+  background: transparent;
+}
+.btn.ghost:hover {
+  background: var(--fill);
+}
+.btn.lg {
+  height: 48px;
+  padding: 0 24px;
+  font-size: var(--t-body);
+}
+.btn.sm {
+  height: 32px;
+  padding: 0 14px;
+  font-size: var(--t-footnote);
+}
+.btn.block {
+  width: 100%;
+}
+/* Bloqueado por condição, mas ainda alcançável por Tab e leitor de tela. */
+.btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border-radius: 50%;
+  border: 0;
+  background: var(--fill);
+  color: var(--label-2);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+}
+.icon-btn:hover {
+  background: var(--fill-strong);
+  color: var(--label);
+}
+.icon-btn:active {
+  transform: scale(0.94);
+}
+.icon-btn.ghost {
+  background: transparent;
+}
+.icon-btn.sm {
+  width: 32px;
+  height: 32px;
+}
+
+/* ===================================================================== check (círculo estilo Lembretes) */
+.check {
+  --c: var(--c-routine); /* não usa o acento: no mono escuro ele é claro e o tique branco sumiria */
+  position: relative;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.75px solid var(--label-4);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color var(--dur-fast), background-color var(--dur) var(--ease-spring), transform var(--dur) var(--ease-spring);
+}
+.check:hover {
+  border-color: var(--c);
+}
+.check svg.lucide {
+  opacity: 0;
+  transform: scale(0.4);
+  color: var(--on-solid);
+  stroke-width: 3;
+  transition: opacity var(--dur-fast), transform var(--dur) var(--ease-spring);
+}
+.check.on {
+  background: var(--c);
+  border-color: var(--c);
+}
+.check.on svg {
+  opacity: 1;
+  transform: scale(1);
+}
+.check.pop {
+  animation: check-pop 520ms var(--ease-spring);
+}
+@keyframes check-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.32); }
+  100% { transform: scale(1); }
+}
+.done-text {
+  color: var(--label-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--label-4);
+}
+
+/* ===================================================================== formulários */
+.form {
+  display: grid;
+  gap: var(--s-4);
+}
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s-3);
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field > span,
+.field > label {
+  font-size: var(--t-footnote);
+  font-weight: 500;
+  color: var(--label-2);
+}
+.field .hint {
+  font-size: var(--t-caption);
+  color: var(--label-3);
+}
+.input,
+.field input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.field select,
+.field textarea {
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  background: var(--fill);
+  outline: none;
+  transition: background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.field textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.input:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 40%, transparent);
+}
+::placeholder {
+  color: var(--label-3);
+}
+.field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--label-3) 50%), linear-gradient(135deg, var(--label-3) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 18px, calc(100% - 12px) 18px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
+}
+.form-error {
+  color: var(--c-red);
+  font-size: var(--t-footnote);
+}
+
+/* ===================================================================== aviso em folha/card */
+.notice {
+  --n: var(--info);
+  --n-ring: var(--info);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--n-ring) 12%, var(--surface));
+  font-size: var(--t-callout);
+}
+.notice.danger { --n: var(--danger); --n-ring: var(--danger-ring); }
+.notice.warning { --n: var(--warning); --n-ring: var(--warning-ring); }
+.notice.success { --n: var(--success); --n-ring: var(--success-ring); }
+.notice > svg { flex-shrink: 0; margin-top: 1px; color: var(--n); }
+.notice-body { flex: 1; min-width: 0; display: grid; gap: 4px; color: var(--label); }
+.notice-body > strong { color: var(--n); }
+
+/* switch 48×28 */
+.switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  transition: background-color var(--dur) var(--ease-out);
+  pointer-events: none;
+}
+.switch span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: transform var(--dur) var(--ease-spring);
+}
+.switch input:checked + span {
+  background: var(--c-habits-ring);
+}
+.switch input:checked + span::after {
+  transform: translateX(20px);
+}
+.switch input:focus-visible + span {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Segmentado em pílula: trilho "well" e uma pílula clara que desliza (componente Segmented mede a
+   opção ativa e posiciona .seg-thumb). Sem JS a opção ativa ainda ganha fundo próprio. */
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--well);
+  position: relative;
+  isolation: isolate;
+}
+.segmented button {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  padding: 0 14px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  color: var(--label-2);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.segmented button:hover {
+  color: var(--label);
+}
+.segmented button[aria-pressed='true'] {
+  color: var(--label);
+}
+.segmented:not(.has-thumb) button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.seg-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px -4px rgba(0, 0, 0, 0.18);
+  transition: transform 420ms var(--ease-out), width 420ms var(--ease-out);
+}
+
+/* chips de dia da semana */
+.day-chips {
+  display: flex;
+  gap: 6px;
+}
+.day-chips button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--fill);
+  color: var(--label-2);
+  font-weight: 600;
+  font-size: var(--t-footnote);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur) var(--ease-spring);
+}
+.day-chips button[aria-pressed='true'] {
+  background: var(--tint-fill);
+  color: var(--on-tint);
+}
+.day-chips button:active {
+  transform: scale(0.9);
+}
+
+/* ===================================================================== badge / pill */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--c-red-solid);
+  color: var(--on-solid);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--dock-bg);
+  animation: badge-in 400ms var(--ease-spring);
+}
+@keyframes badge-in {
+  from { transform: scale(0); }
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  background: var(--fill);
+  color: var(--label-2);
+  white-space: nowrap;
+}
+/* Etapa 7 (contraste): texto de 12px sobre wash da mesma cor = tom 70% + --label (≥ 4.5:1 nas 8 combinações,
+   pior caso medido sobre vidro em cima das manchas do fundo). A cor pura fica para pontos e anéis. */
+.pill.green { background: color-mix(in srgb, var(--success-ring) 18%, transparent); color: color-mix(in srgb, var(--success) 70%, var(--label)); }
+.pill.red { background: color-mix(in srgb, var(--danger-ring) 16%, transparent); color: color-mix(in srgb, var(--danger) 70%, var(--label)); }
+.pill.amber { background: color-mix(in srgb, var(--warning-ring) 18%, transparent); color: color-mix(in srgb, var(--warning) 70%, var(--label)); }
+.pill.indigo { background: var(--tint-soft); color: var(--tint-text); }
+
+/* ===================================================================== barras de progresso */
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bar-c, var(--tint));
+  transform-origin: left;
+  animation: bar-grow 900ms var(--ease-out) both;
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+
+/* ===================================================================== sheet / modal */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  padding: var(--s-6);
+  animation: fade-in var(--dur) var(--ease-out);
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.sheet {
+  width: min(560px, 100%);
+  max-height: min(86dvh, 860px);
+  overflow: auto;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  box-shadow: var(--glass-edge), var(--shadow-sheet);
+  animation: sheet-in 460ms var(--ease-out);
+}
+.sheet.wide {
+  width: min(760px, 100%);
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); }
+}
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: blur(20px);
+  border-bottom: 0.5px solid var(--separator);
+}
+.sheet-head h2 {
+  font-size: var(--t-headline);
+  font-weight: 600;
+}
+.sheet-body {
+  padding: var(--s-5);
+}
+.sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+.sheet-foot .left {
+  margin-right: auto;
+}
+
+/* ===================================================================== toast */
+/* Toast: pílula de tinta no rodapé central, ícone num círculo (menta = ok, vermelho = erro). */
+.toasts {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+@media (max-width: 1023px) {
+  .toasts { bottom: calc(var(--dock-h) + 28px + env(safe-area-inset-bottom)); }
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 18px 7px 7px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--ink-edge), var(--shadow-float);
+  font-size: var(--t-callout);
+  font-weight: 550;
+  animation: toast-in 520ms var(--ease-out);
+  pointer-events: auto;
+}
+.toast-ico {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--toast-ok);
+  color: #06290f;
+}
+.toast.error .toast-ico {
+  background: var(--c-red-ring);
+  color: #ffffff;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.94); }
+}
+
+/* ===================================================================== vazio / carregando */
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--s-2);
+  padding: var(--s-8) var(--s-4);
+  color: var(--label-2);
+}
+/* Glifo do estado vazio dentro de um tile neutro de 56px (24px + 16px de
+   padding), padrão dos empty states do 21st.dev/shadcn. */
+.empty > svg.lucide {
+  box-sizing: content-box;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--fill);
+  color: var(--label-2);
+  margin-bottom: var(--s-2);
+}
+.empty strong {
+  color: var(--label);
+  font-size: var(--t-headline);
+}
+.empty p {
+  max-width: 42ch;
+  font-size: var(--t-callout);
+}
+.skeleton {
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--fill) 0%, var(--fill-strong) 50%, var(--fill) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ===================================================================== grid utilitário */
+.grid {
+  display: grid;
+  gap: var(--s-4);
+}
+.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stack { display: grid; gap: var(--s-3); }
+.grow { flex: 1; min-width: 0; }
+.hstack { display: flex; align-items: center; gap: var(--s-2); }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+
+@media (max-width: 960px) {
+  .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .page { padding: var(--s-4) var(--s-4) 0; }
+  .cols-2, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

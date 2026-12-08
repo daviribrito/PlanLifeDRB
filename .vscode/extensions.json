@@ -1,0 +1,16 @@
+{
+  "recommendations": [
+    "anthropic.claude-code",
+    "github.copilot-chat",
+    "vitest.explorer",
+    "esbenp.prettier-vscode",
+    "dbaeumer.vscode-eslint",
+    "supabase.vscode-supabase-extension",
+    "mtxr.sqltools",
+    "humao.rest-client",
+    "yzhang.markdown-all-in-one",
+    "bierner.markdown-mermaid",
+    "usernamehw.errorlens",
+    "eamodio.gitlens"
+  ]
+}

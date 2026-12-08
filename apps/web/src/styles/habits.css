@@ -1,0 +1,465 @@
+/* PlanLifeDRB — Hábitos na linguagem "Vidro calmo" (etapa 3).
+   Especificação: docs/design/reformulacao-visual.md §12 · cálculos: src/lib/habits-calc.ts
+   Cor de cada hábito em --h (escolha do usuário); total e horários usam o matiz do módulo (--c-habits-ring).
+   Níveis dos mapas: --heat-0 (vazio) e misturas de --h. Valor exato sempre na linha de leitura, no aria-live e
+   nas tabelas sr-only. No mapa de dias (.hd), "não feito" e os tons 1–2 têm aro ≥ 3:1 (ver DESIGN.md › Contraste). */
+
+/* ---------------------------------------------------------------- grade de cartões */
+.hb-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr));
+  gap: var(--s-4);
+}
+.hb-card {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  animation: card-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(120ms + var(--i, 0) * 60ms);
+}
+.hb-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.hb-id {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  min-height: 44px;
+  margin: -4px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast);
+}
+.hb-id:hover { background: var(--fill); }
+.hb-id-text { display: grid; min-width: 0; }
+.hb-id-text .title3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-id-text .meta { font-size: var(--t-footnote); color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-id-chev { flex-shrink: 0; color: var(--label-3); transition: transform var(--dur) var(--ease-out); }
+.hb-id:hover .hb-id-chev { transform: translateX(2px); }
+.hb-card-actions { display: flex; align-items: flex-start; gap: var(--s-2); flex-shrink: 0; }
+.hb-card-actions .icon-btn { margin-top: -3px; }
+
+/* números (sequência, recorde, 30 dias) */
+.hb-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hb-stats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--well);
+  font-size: var(--t-footnote);
+  color: var(--label-2);
+  white-space: nowrap;
+}
+.hb-stats b { font-family: var(--font-display); font-size: var(--t-headline); font-weight: 700; color: var(--label); }
+.hb-flame { color: var(--c-vault); }
+.hb-trophy { color: var(--c-amber); }
+
+/* semana atual: cabeçalho, 7 pontos, barra */
+.hb-week { display: grid; gap: 8px; }
+.hb-week-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
+.hb-week-head b { color: var(--label); font-weight: 700; }
+.hb-dots {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hb-dots li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: var(--t-caption2);
+  font-weight: 650;
+  color: var(--label-3);
+}
+.hb-dots li.today > span:first-child { color: var(--label); text-decoration: underline 2px; text-underline-offset: 3px; }
+.hb-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--heat-0) 50%, transparent);
+  transition: background-color var(--dur), transform var(--dur) var(--ease-spring);
+}
+.hb-dots .k-done i { background: var(--h); transform: scale(1.08); }
+.hb-dots .k-miss i { background: transparent; box-shadow: inset 0 0 0 2px var(--label-3); }
+.hb-dots .k-open i { background: transparent; box-shadow: inset 0 0 0 2px var(--h); }
+.hb-dots .k-future i,
+.hb-dots .k-pre i { background: transparent; box-shadow: inset 0 0 0 1px var(--separator-strong); }
+
+/* ---------------------------------------------------------------- mapa de calor do hábito */
+.hb-heat { --cell: 12px; --gap: 3px; min-width: 0; }
+.hb-heat-frame { display: flex; gap: 6px; min-width: 0; }
+.hb-heat-days {
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  gap: var(--gap);
+  margin-top: calc(var(--t-caption2) * 1.4 + 6px);
+  font-size: 10px;
+  line-height: var(--cell);
+  font-weight: 600;
+  color: var(--label-3);
+}
+.hb-heat-scroll { flex: 1; min-width: 0; overflow-x: auto; padding: 4px 4px 6px; margin: -4px -4px -6px; scrollbar-width: thin; }
+.hb-heat-months {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  gap: var(--gap);
+  height: calc(var(--t-caption2) * 1.4);
+  margin-bottom: 6px;
+  font-size: var(--t-caption2);
+  font-weight: 600;
+  color: var(--label-3);
+}
+.hb-heat-months span { white-space: nowrap; overflow: visible; }
+.hb-heat-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-columns: var(--cell);
+  gap: var(--gap);
+  width: max-content;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+/* célula de dia (mapa e "primeiras duas semanas") */
+.hd {
+  /* Aro dos tons claros: a mesma mistura do aro do tom 4 (cor 55% + --label). ≥ 3:1 sobre o cartão nas 12 cores e nos
+     dois temas (pior caso: amarelo no claro, ~4:1). Ver DESIGN.md › Contraste (BUG-QA-N4). */
+  --heat-edge: color-mix(in srgb, var(--h, var(--c-habits-ring)) 55%, var(--label));
+  --hd-ring: 0 0 #0000;
+  display: block;
+  width: var(--cell, 12px);
+  height: var(--cell, 12px);
+  border-radius: 3px;
+  background: var(--heat-0);
+  box-shadow: var(--hd-ring);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur-fast);
+}
+.hd.k-off,
+.hd.k-open { background: color-mix(in srgb, var(--heat-0) 45%, transparent); }
+/* não feito: contorno --label-3 (≥ 5.5:1), como o ponto "não feito" da semana */
+.hd.k-miss { --hd-ring: inset 0 0 0 1.5px var(--label-3); }
+.hd.k-pre { background: transparent; box-shadow: inset 0 0 0 1px var(--separator); }
+.hd.k-future { background: transparent; }
+.hd.k-done.l1 { background: color-mix(in srgb, var(--h, var(--c-habits-ring)) 30%, var(--heat-0)); --hd-ring: inset 0 0 0 1.5px var(--heat-edge); }
+.hd.k-done.l2 { background: color-mix(in srgb, var(--h, var(--c-habits-ring)) 55%, var(--heat-0)); --hd-ring: inset 0 0 0 1.5px var(--heat-edge); }
+.hd.k-done.l3 { background: color-mix(in srgb, var(--h, var(--c-habits-ring)) 85%, transparent); }
+.hd.k-done.l4 {
+  background: var(--h, var(--c-habits-ring));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--h, var(--c-habits-ring)) 55%, var(--label));
+}
+.hd.k-done.l0 { background: var(--heat-0); } /* legenda "Menos" */
+.hd.today { box-shadow: 0 0 0 1.5px var(--label), var(--hd-ring); }
+.hd.on { position: relative; z-index: 2; transform: scale(1.25); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--label); }
+
+.hb-readout {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.hb-readout b { color: var(--label); }
+.hb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: var(--t-caption2);
+  font-weight: 600;
+  color: var(--label-3);
+}
+.hb-legend-scale, .hb-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.hb-legend-scale span:first-child { margin-right: 2px; }
+.hb-legend-scale span:last-child { margin-left: 2px; }
+.hb-legend i { --cell: 11px; width: 11px; height: 11px; flex-shrink: 0; animation: none; }
+
+/* ---------------------------------------------------------------- hábito novo: primeiras duas semanas */
+.hb-fresh {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--h) 7%, var(--well));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 18%, transparent);
+}
+.hb-fresh-text { display: grid; gap: 2px; }
+.hb-fresh-text b { font-weight: 650; }
+.hb-fresh-text span { font-size: var(--t-footnote); color: var(--label-2); }
+.hb-fresh-grid { display: grid; gap: 8px; width: max-content; max-width: 100%; border-radius: 8px; outline-offset: 4px; }
+.hb-fresh-row { display: grid; grid-template-columns: 52px repeat(7, 26px); gap: 6px; align-items: start; }
+.hb-fresh-label { font-size: var(--t-caption2); font-weight: 650; color: var(--label-3); line-height: 22px; }
+.hb-fresh-cell { display: grid; justify-items: center; gap: 2px; --cell: 22px; }
+.hb-fresh-cell .hd { border-radius: 7px; }
+.hb-fresh-cell .hd.k-future { box-shadow: inset 0 0 0 1px var(--separator-strong); } /* o que falta para completar 14 dias */
+.hb-fresh-cell small { font-size: 10px; font-weight: 600; color: var(--label-3); }
+.hb-fresh .hb-readout { margin-top: -4px; }
+
+/* ---------------------------------------------------------------- seções (semana a semana, horários) */
+.hb-section { margin-top: var(--s-6); }
+.hb-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.hb-section-head h2 { font-size: var(--t-title3); font-weight: 650; letter-spacing: -0.015em; }
+.hb-section-head p { margin-top: 2px; }
+.hb-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.hb-select select {
+  height: var(--control-h);
+  max-width: 220px;
+  padding: 0 34px 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background-color: var(--well);
+  color: var(--label);
+  font: inherit;
+  font-weight: 600;
+}
+.hb-inline-error {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--danger-ring) 8%, var(--well));
+  font-size: var(--t-footnote);
+}
+.hb-inline-error svg { color: var(--danger); flex-shrink: 0; }
+
+/* semana a semana: hábitos × semanas */
+.hb-matrix { --name-w: 168px; --wc: 16px; min-width: 0; }
+.hb-matrix-scroll { overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
+.hb-matrix-grid { min-width: calc(var(--name-w) + var(--weeks) * (var(--wc) + 4px)); }
+.hb-mx-head,
+.hb-mx-body {
+  display: grid;
+  grid-template-columns: var(--name-w) repeat(var(--weeks), minmax(var(--wc), 1fr));
+  column-gap: 4px;
+}
+.hb-mx-body { row-gap: 6px; border-radius: 10px; outline-offset: 4px; }
+.hb-mx-head { margin-bottom: 6px; font-size: var(--t-caption2); font-weight: 600; color: var(--label-3); }
+.hb-mx-month { white-space: nowrap; overflow: visible; }
+.hb-mx-row { display: contents; }
+.hb-mx-name {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 10px;
+  border-radius: 6px;
+  font-size: var(--t-footnote);
+  font-weight: 600;
+  color: var(--label);
+}
+/* com 26/53 semanas a grade rola: o nome fica preso à esquerda sobre um fundo opaco */
+.hb-matrix.wide .hb-mx-name { background: linear-gradient(90deg, var(--surface) 82%, transparent); }
+.hb-mx-name svg { flex-shrink: 0; color: color-mix(in srgb, var(--h) var(--tile-ink), var(--tile-ink-base)); }
+.hb-mx-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-mx-row.total .hb-mx-name { font-weight: 750; }
+.hb-mx-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--h); margin: 0 2px; }
+.hb-mx-row.total + .hb-mx-row .hb-wk,
+.hb-mx-row.total + .hb-mx-row .hb-mx-name { margin-top: 6px; }
+
+.hb-wk {
+  display: block;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--heat-0);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur-fast);
+}
+.hb-wk.k-none { background: color-mix(in srgb, var(--heat-0) 45%, transparent); }
+.hb-wk.k-pre { background: transparent; box-shadow: inset 0 0 0 1px var(--separator-strong); opacity: 0.55; }
+.hb-wk.k-open.l1 { background: color-mix(in srgb, var(--h, var(--c-habits-ring)) 25%, var(--heat-0)); }
+.hb-wk.k-open.l2 { background: color-mix(in srgb, var(--h, var(--c-habits-ring)) 50%, var(--heat-0)); }
+.hb-wk.k-open.l3 { background: color-mix(in srgb, var(--h, var(--c-habits-ring)) 75%, transparent); }
+.hb-wk.k-open.l4 { background: var(--h, var(--c-habits-ring)); }
+.hb-wk.current { box-shadow: inset 0 0 0 1.5px var(--label-3); background-image: repeating-linear-gradient(-45deg, transparent 0 4px, color-mix(in srgb, var(--surface) 35%, transparent) 4px 6px); }
+.hb-wk.on { position: relative; z-index: 2; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--label); }
+.hb-legend .hb-wk { width: 16px; height: 11px; border-radius: 3px; }
+.hb-legend .hb-wk.k-open { --h: var(--c-habits-ring); }
+
+/* horários: 7 dias × 24 horas */
+.hb-hours-grid { min-width: 0; }
+.hb-hours-body,
+.hb-hours-axis {
+  display: grid;
+  grid-template-columns: 30px repeat(24, minmax(0, 1fr));
+  gap: 3px;
+}
+.hb-hours-body { border-radius: 8px; outline-offset: 4px; }
+.hb-hours-row { display: contents; }
+.hb-hours-day { font-size: var(--t-caption2); font-weight: 650; color: var(--label-3); line-height: 18px; }
+.hb-hr {
+  display: block;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--heat-0);
+  transition: box-shadow var(--dur-fast);
+}
+.hb-hr.l1 { background: color-mix(in srgb, var(--c-habits-ring) 25%, var(--heat-0)); }
+.hb-hr.l2 { background: color-mix(in srgb, var(--c-habits-ring) 48%, var(--heat-0)); }
+.hb-hr.l3 { background: color-mix(in srgb, var(--c-habits-ring) 72%, transparent); }
+.hb-hr.l4 { background: var(--c-habits-ring); }
+.hb-hr.on { position: relative; z-index: 2; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--label); }
+.hb-hours-axis { margin-top: 6px; font-size: 10px; font-weight: 600; color: var(--label-3); }
+.hb-hours-axis span { white-space: nowrap; overflow: visible; }
+.hb-legend .hb-hr { height: 11px; }
+.hb-hours-empty {
+  display: grid;
+  gap: 4px;
+  padding: var(--s-5) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--well);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------- folha de detalhe */
+.hb-detail { display: grid; gap: var(--s-5); min-width: 0; }
+.hb-detail-meta { display: flex; align-items: center; gap: var(--s-2); color: var(--label-2); font-size: var(--t-footnote); }
+.hb-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+}
+.hb-detail-stats div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--h) 9%, var(--well));
+}
+.hb-detail-stats dt { order: 2; font-size: var(--t-caption); font-weight: 600; color: var(--label-2); }
+.hb-detail-stats dd { order: 1; margin: 0; font-family: var(--font-display); font-size: var(--t-title2); font-weight: 700; line-height: 1.1; }
+.hb-detail-block { display: grid; gap: var(--s-2); min-width: 0; }
+.hb-detail-block h3 { font-size: var(--t-headline); font-weight: 650; }
+.hb-detail .hb-heat { --cell: 11px; }
+.hb-notes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hb-notes li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); background: var(--well); overflow-wrap: anywhere; }
+
+/* barras semanais do hábito */
+.hb-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 88px;
+  padding-top: 4px;
+}
+.hb-bar {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--heat-0);
+  overflow: hidden;
+}
+.hb-bar i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--p);
+  border-radius: 6px;
+  background: var(--h);
+  animation: hb-grow 700ms var(--ease-out) both;
+  animation-delay: inherit;
+}
+.hb-bar.k-pre { background: transparent; box-shadow: inset 0 0 0 1px var(--separator-strong); opacity: 0.55; }
+.hb-bar.k-none { background: color-mix(in srgb, var(--heat-0) 45%, transparent); }
+.hb-bar.current { box-shadow: inset 0 0 0 1.5px var(--label-3); }
+.hb-bar.current i { background-image: repeating-linear-gradient(-45deg, transparent 0 4px, color-mix(in srgb, var(--surface) 40%, transparent) 4px 6px); }
+@keyframes hb-grow { from { transform: scaleY(0); transform-origin: bottom; } }
+.hb-bars-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: var(--t-caption2); font-weight: 600; color: var(--label-3); }
+
+/* ---------------------------------------------------------------- folha Registrar */
+.hb-daypick { display: flex; flex-wrap: wrap; gap: 6px; }
+.hb-daypick button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--well);
+  color: var(--label);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.hb-daypick button:hover { background: var(--fill-strong); }
+.hb-daypick button i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--label-3); }
+.hb-daypick button.done i { background: var(--c-habits-ring); box-shadow: none; }
+.hb-daypick button[aria-pressed='true'] { background: var(--tab-pill); color: var(--on-tab-pill); }
+.hb-daypick button[aria-pressed='true'] i { box-shadow: inset 0 0 0 1.5px currentColor; }
+.hb-daypick button[aria-pressed='true'].done i { box-shadow: 0 0 0 1.5px var(--on-tab-pill); }
+
+/* ---------------------------------------------------------------- arquivados, vazio, KPI */
+.hb-archived { display: grid; gap: var(--s-3); justify-items: start; margin-top: var(--s-6); }
+.hb-archived > div { width: 100%; }
+.hb-archived .row .btn { flex-shrink: 0; }
+.hb-archived .row .grow { display: grid; }
+.hb-archived-empty { padding: 0 4px; }
+.hb-empty { padding: var(--s-8) var(--s-5); }
+.kpi-unit { font-size: 0.5em; font-weight: 650; letter-spacing: 0; color: var(--on-tile-2); }
+
+/* ---------------------------------------------------------------- celular */
+@media (max-width: 720px) {
+  .hb-card { gap: var(--s-3); }
+  .hb-heat { --cell: 11px; }
+  .hb-matrix { --name-w: 96px; --wc: 14px; }
+  .hb-mx-name { font-size: var(--t-caption); gap: 6px; }
+  .hb-hours-body, .hb-hours-axis { grid-template-columns: 26px repeat(24, minmax(0, 1fr)); gap: 2px; }
+  .hb-hr { height: 16px; border-radius: 3px; }
+  .hb-section { padding: var(--s-4); }
+  .hb-section-head .segmented { width: 100%; }
+  .hb-filters { width: 100%; }
+  .hb-select { flex: 1; }
+  .hb-select select { width: 100%; max-width: none; }
+  .hb-detail-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hb-daypick button { height: 44px; }
+  .hb-fresh-row { grid-template-columns: 44px repeat(7, minmax(22px, 1fr)); gap: 4px; }
+  .hb-fresh-grid { width: 100%; }
+}
+@media (max-width: 400px) {
+  .hb-card-actions .icon-btn { width: 36px; height: 36px; }
+  .hb-stats li { padding: 0 10px 0 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hb-card, .hb-bar i { animation: none; }
+  .hd, .hb-wk, .hb-dots i, .hb-id-chev { transition: none; }
+  .hd.on { transform: none; }
+}

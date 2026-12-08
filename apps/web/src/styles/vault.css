@@ -1,0 +1,217 @@
+/* PlanLifeDRB — Cofre na linguagem "Vidro calmo" (etapa 5).
+   Especificação: docs/design/reformulacao-visual.md §14 · vencimento: src/lib/vault-calc.ts
+   Identidade: laranja-queimado (--c-vault / --c-vault-solid / --c-vault-ring) no lugar do acento da paleta, para dizer
+   "módulo de segurança" em qualquer paleta. Sem tile pastel e sem número sensível em destaque.
+   Base: vidro de .card/.list (app.css), .pill, .btn.ink, entrada card-in (home.css). Regras antigas da tela em screens.css. */
+
+/* ---------------------------------------------------------------- botão de tinta do Cofre */
+/* --c-vault-solid com branco: 5.6:1 (claro) e 5.0:1 (escuro). --c-vault no escuro é claro demais para texto branco. */
+.btn.ink.vault-ink {
+  background: var(--c-vault-solid);
+  color: var(--on-solid);
+  box-shadow: var(--ink-edge), 0 8px 20px -12px color-mix(in srgb, var(--c-vault-solid) 70%, transparent);
+}
+.btn.ink.vault-ink:hover { background: color-mix(in srgb, var(--c-vault-solid) 88%, #000); }
+.btn.ink.vault-ink:focus-visible { outline-color: var(--c-vault-solid); }
+
+/* ---------------------------------------------------------------- cartões de setup e de destrancar */
+.vault-setup-card,
+.vault-lock-card {
+  padding: var(--s-6);
+  display: grid;
+  gap: var(--s-5);
+  animation: card-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: 120ms;
+}
+.vault-lock-card.shake { animation: shake 420ms var(--ease-out); }
+.vault-lock-card .vault-hero { gap: var(--s-1); }
+.vault-lock-card .large-title { font-size: var(--t-title1, 28px); }
+.vault-lock-card .form > .btn.plain { justify-self: center; }
+.vault-lock-ic {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--s-2);
+  background: color-mix(in srgb, var(--c-vault-ring) 15%, transparent);
+  color: var(--c-vault);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-vault-ring) 22%, transparent);
+}
+
+/* ---------------------------------------------------------------- indicador de etapas */
+.vault-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  counter-reset: none;
+}
+.vault-step-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+/* linha que liga ao passo anterior: do centro do círculo anterior ao centro deste, sem passar por baixo dos círculos */
+.vault-step-item + .vault-step-item::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: calc(-50% + 20px);
+  right: calc(50% + 20px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fill-strong);
+  transition: background-color var(--dur) var(--ease-out);
+}
+.vault-step-item.on::before,
+.vault-step-item.done::before { background: var(--c-vault-ring); }
+.vault-step-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--t-footnote);
+  font-weight: 700;
+  background: var(--fill-strong);
+  color: var(--label-2);
+  transition: background-color var(--dur) var(--ease-out), color var(--dur), box-shadow var(--dur);
+}
+.vault-step-item.on .vault-step-dot {
+  background: var(--c-vault-solid);
+  color: var(--on-solid);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-vault-ring) 20%, transparent);
+}
+.vault-step-item.done .vault-step-dot {
+  background: transparent;
+  color: var(--c-vault);
+  box-shadow: inset 0 0 0 2px var(--c-vault);
+}
+.vault-step-label {
+  font-size: var(--t-caption);
+  font-weight: 500;
+  color: var(--label-3);
+  line-height: 1.3;
+  max-width: 14ch;
+}
+.vault-step-item.on .vault-step-label { color: var(--label); font-weight: 650; }
+.vault-step-item.done .vault-step-label { color: var(--label-2); }
+
+/* ---------------------------------------------------------------- cabeçalho: tempo da sessão */
+.vault-session { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vault-session > svg { color: var(--c-habits); }
+.vault-timer { min-width: 52px; justify-content: center; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- busca */
+.vault-search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+  display: block;
+  color: var(--label-3);
+}
+.vault-search > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.vault-search .input {
+  height: 44px;
+  border-radius: var(--r-md);
+  padding-left: 40px;
+  background: var(--glass-strong);
+  box-shadow: var(--glass-edge);
+  color: var(--label);
+}
+.vault-search .input:focus { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 40%, transparent); }
+.vault-search .input::-webkit-search-cancel-button { cursor: pointer; }
+.vault .vault-tools { align-items: center; }
+
+/* ---------------------------------------------------------------- lista */
+.vault-list { --row-inset: calc(var(--s-4) + 32px + var(--s-3)); }
+.vault-row { padding: 0 var(--s-2) 0 0; gap: 0; }
+.vault-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 56px;
+  padding: 10px var(--s-3) 10px var(--s-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--r-md);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.vault-row-main:hover { background: var(--fill); }
+.vault-row-main:focus-visible { outline-offset: -2px; }
+.vault-row-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--c-vault-ring) 10%, transparent);
+  color: var(--c-vault);
+}
+.vault-copy { flex-shrink: 0; }
+.vault-copy:hover { color: var(--c-vault); }
+
+/* ---------------------------------------------------------------- selo de vencimento */
+/* Texto do selo misturado ao --label: ≥ 4.5:1 sobre o vidro claro (o âmbar puro ficava em ~4.2:1). */
+.vault-expiry-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: var(--t-caption);
+  font-weight: 650;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.vault-expiry-pill.expired {
+  color: color-mix(in srgb, var(--c-red) 70%, var(--label)); /* etapa 7: 3.6:1 → ≥ 4.6:1 no escuro */
+  background: color-mix(in srgb, var(--c-red-ring) 13%, transparent);
+}
+.vault-expiry-pill.soon {
+  color: color-mix(in srgb, var(--c-amber) 80%, var(--label));
+  background: color-mix(in srgb, var(--c-amber) 14%, transparent);
+}
+
+/* ---------------------------------------------------------------- folha da senha */
+.vault-sheet .field input:not([type='checkbox']):not([type='radio']):not([type='range']) { height: 44px; border-radius: var(--r-md); }
+.vault-sheet .pw-row .icon-btn.sm { width: 40px; height: 40px; }
+.vault-sheet .pw-row .btn.sm { height: 40px; }
+.vault-sheet .pw { min-height: 44px; display: flex; align-items: center; border-radius: var(--r-md); }
+.btn.ghost.vault-delete { color: var(--c-red); }
+.btn.ghost.vault-delete:hover { background: color-mix(in srgb, var(--c-red-ring) 12%, transparent); }
+
+/* gerador: controles na cor do Cofre */
+.vault input[type='range'] { accent-color: var(--c-vault-solid); }
+
+/* ---------------------------------------------------------------- celular */
+@media (max-width: 720px) {
+  .vault-setup-card,
+  .vault-lock-card { padding: var(--s-5) var(--s-4); }
+  .vault-copy { width: 44px; height: 44px; }
+  .vault-row-main .strength-dots { display: none; }
+  .vault-sheet .pw-row .icon-btn.sm { width: 44px; height: 44px; }
+  .vault-sheet .pw-row .btn.sm { height: 44px; }
+  .vault-search { min-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-setup-card, .vault-lock-card, .vault-lock-card.shake { animation: none; }
+  .vault-step-item::before, .vault-step-dot { transition: none; }
+}

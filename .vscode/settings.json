@@ -1,0 +1,37 @@
+{
+  // Node portátil em .tools/node já entra no PATH do terminal integrado
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "terminal.integrated.env.windows": {
+    "PATH": "${workspaceFolder}\\.tools\\node;${env:PATH}"
+  },
+
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.tabSize": 2,
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+
+  "files.exclude": {
+    "**/node_modules": true,
+    ".tools": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    ".tools": true,
+    "data": true,
+    "package-lock.json": true
+  },
+
+  // Agentes do time no Copilot Chat (.github/agents) e instruções do projeto
+  "chat.useAgentsMdFile": true,
+  "github.copilot.chat.codeGeneration.useInstructionFiles": true,
+
+  // Vitest
+  "vitest.nodeExecutable": "${workspaceFolder}\\.tools\\node\\node.exe",
+
+  "[markdown]": { "editor.wordWrap": "on", "files.trimTrailingWhitespace": false },
+  "[sql]": { "editor.defaultFormatter": null }
+}

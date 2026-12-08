@@ -1,0 +1,14 @@
+{
+  "folders": [
+    { "name": "🏠 PlanLifeDRB (raiz)", "path": "." },
+    { "name": "⚙️ API", "path": "apps/api" },
+    { "name": "🎨 Web", "path": "apps/web" },
+    { "name": "🗄️ Supabase", "path": "supabase" },
+    { "name": "📚 Docs & Time", "path": "docs" }
+  ],
+  "settings": {
+    "terminal.integrated.env.windows": {
+      "PATH": "${workspaceFolder:🏠 PlanLifeDRB (raiz)}\\.tools\\node;${env:PATH}"
+    }
+  }
+}

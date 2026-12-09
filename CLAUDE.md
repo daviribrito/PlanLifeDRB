@@ -32,6 +32,7 @@ Sistema pessoal: Início, Rotina/Agenda, Hábitos, Finanças, Cofre de Senhas (s
 - Toda tabela nova no Supabase tem RLS.
 - Homologação usa o schema `planlifedrb_dev` no mesmo projeto Supabase (ADR 0007): consultas da API sempre qualificadas com `planlifedrb.`; migration nova → `npm run render:dev -w supabase` e commitar `supabase/migrations-dev/`.
 - Decisões de arquitetura viram ADR em `docs/adr/`.
+- Mudou campo ou tela? Atualize `apps/api/src/modules/devdocs/manifest.ts` (página `/docfilescode`, ADR 0008); o teste `devdocs.test.ts` falha se uma âncora sumir.
 - Versão única do produto (SemVer) no `package.json` da raiz; toda entrega aprovada pelo QA entra em `[Não lançado]` no `CHANGELOG.md`. Regras de versão, build e feature flags: ADR 0005.
 - `docs/produto/version.md` (página `/version`) e `docs/produto/guia.md` (página `/guide`) são conteúdo do app: atualizar quando o comportamento mudar. Em `version.md`, nada de ambiente local, comandos ou nomes de variáveis secretas.
 

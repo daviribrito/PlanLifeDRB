@@ -83,6 +83,26 @@ do ecossistema (`ecossistema.apps.slug = 'planlifedrb_dev'`), com as mesmas tabe
 **Migration nova:** crie em `migrations/`, rode `npm run render:dev -w supabase` e commite também o arquivo gerado.
 O teste `tests/dev-schema.test.ts` falha no CI se `migrations-dev/` estiver desatualizado.
 
+## Permissões: liberar a página `/docfilescode` (ADR 0008)
+
+A página com telas, campos e código atual só abre para quem tem a permissão `docs_codigo` na tabela
+`permissoes`. O app nunca grava nessa tabela; conceda pelo SQL Editor (troque o e-mail):
+
+```sql
+-- produção
+insert into planlifedrb.permissoes (user_id, permissao)
+select id, 'docs_codigo' from auth.users where email = 'seu-email@exemplo.com'
+on conflict do nothing;
+
+-- homologação (preview da dev)
+insert into planlifedrb_dev.permissoes (user_id, permissao)
+select id, 'docs_codigo' from auth.users where email = 'seu-email@exemplo.com'
+on conflict do nothing;
+```
+
+Revogar: `delete from planlifedrb.permissoes where permissao = 'docs_codigo' and user_id = (select id from auth.users where email = '...');`
+A migration `20261209000001_permissoes.sql` (e a cópia em `migrations-dev/`) precisa ter sido aplicada antes.
+
 ## Regras implementadas
 
 | Regra | Onde |

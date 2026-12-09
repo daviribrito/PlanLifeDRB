@@ -7,6 +7,8 @@ export interface User {
   timezone: string;
   /** Layout da tela de Início (ver lib/home-layout.ts). `null` = layout padrão. */
   homeLayout?: string | null;
+  /** Permissões extras (ADR 0008). `docs_codigo` libera /docfilescode. */
+  permissions?: string[];
 }
 
 export type EventKind = 'event' | 'task' | 'study' | 'workout' | 'habit' | 'reminder';
@@ -352,4 +354,50 @@ export interface AiConversation {
   title: string;
   updatedAt: string;
   messages: number;
+}
+
+
+// ------------------------------------------------------------ documentação de código (/docfilescode, ADR 0008)
+
+export type DocFieldKind = 'title' | 'button' | 'input' | 'select' | 'textarea' | 'toggle' | 'list' | 'chart' | 'kpi' | 'card' | 'nav' | 'text';
+export type DocFrame = 'page' | 'panel' | 'sheet';
+export type DocCodeRole = 'tela' | 'rota' | 'serviço' | 'apoio';
+
+export interface DocScreenSummary {
+  id: string;
+  title: string;
+  route: string;
+  frame: DocFrame;
+  summary: string;
+  fieldCount: number;
+  files: string[];
+}
+
+export interface DocSnippet {
+  file: string;
+  role: DocCodeRole;
+  anchor: string;
+  found: boolean;
+  startLine: number;
+  endLine: number;
+  code: string;
+}
+
+export interface DocField {
+  id: string;
+  label: string;
+  kind: DocFieldKind;
+  what: string;
+  api?: { method: string; path: string };
+  code: DocSnippet[];
+}
+
+export interface DocScreen extends Omit<DocScreenSummary, 'fieldCount' | 'files'> {
+  fields: DocField[];
+}
+
+export interface DocFile {
+  file: string;
+  lineCount: number;
+  code: string;
 }

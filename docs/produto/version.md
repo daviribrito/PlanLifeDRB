@@ -81,6 +81,7 @@ Todas ficam sob `/api`. Legenda da coluna **Acesso**:
 - **Pública** — sem login.
 - **Login** — exige sessão válida.
 - **Cofre** — exige login **e** o Cofre destrancado na sessão atual.
+- **Permissão** — exige uma permissão extra concedida à conta.
 - **Chave única** — a partir da 1.0, exige a chave de reenvio seguro (criações e chat da IA).
 
 Respostas de erro têm sempre o formato `{ error: { code, message, details? } }`.
@@ -218,6 +219,16 @@ próprias para isso.
 | GET | `/ai/conversations/:id` | Mensagens de uma conversa. | Login |
 | DELETE | `/ai/conversations/:id` | Exclui uma conversa. | Login |
 
+### Documentação de código — `/devdocs`
+
+Só para contas com a permissão de documentação de código.
+
+| Método | Caminho | Descrição | Acesso |
+|---|---|---|---|
+| GET | `/devdocs/screens` | Telas documentadas, com campos e arquivos. | Login · Permissão |
+| GET | `/devdocs/screens/:id` | Campos da tela com o trecho atual de cada arquivo. | Login · Permissão |
+| GET | `/devdocs/file` | Arquivo inteiro (só os citados na documentação). | Login · Permissão |
+
 A manutenção diária agendada (limpeza de avisos antigos e de sessões expiradas) usa um endpoint interno
 protegido por credencial própria do agendador, fora do alcance de usuários.
 
@@ -241,6 +252,7 @@ Mapa para quem mantém o sistema. Caminhos relativos à raiz do projeto.
 | Avisos | `modules/notifications/` | `pages/Notifications.tsx`, `components/Dock.tsx` (selo) |
 | Assistente de IA | `modules/ai/` (`agent.ts` ciclo, `tools.ts` ferramentas e instruções, `providers/`) | `components/AiAssistant.tsx` |
 | Ajustes | rotas de cada módulo | `pages/Settings.tsx`, `lib/theme.ts` |
+| Permissões e página Código por tela | `lib/permissions.ts`, `modules/devdocs/` (`manifest.ts` liga cada campo aos arquivos) | `pages/DocFilesCode.tsx`, `lib/docs-access.ts`, `lib/code-tokens.ts` |
 | Datas e fuso do usuário | `lib/dates.ts`, `lib/user-time.ts` | `lib/format.ts` |
 | Contratos de dados do front | — | `api/types.ts`, `api/hooks.ts` |
 | Visual (cores, tipografia, componentes) | — | `styles/tokens.css`, `styles/app.css`, `styles/screens.css`, `components/ui.tsx`, `components/icons.tsx`; regras em `apps/web/DESIGN.md` |

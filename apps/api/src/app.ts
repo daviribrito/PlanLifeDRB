@@ -11,6 +11,8 @@ import { AppError, validationError } from './lib/errors.js';
 import { resolveFlags } from './lib/flags.js';
 import { LOG_REDACT_PATHS } from './lib/log-redact.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
+import { devdocsRoutes } from './modules/devdocs/devdocs.routes.js';
+import { DevDocsService } from './modules/devdocs/devdocs.service.js';
 import { privateAuthRoutes, publicAuthRoutes, requireAuth } from './modules/auth/auth.routes.js';
 import { financeRoutes } from './modules/finance/finance.routes.js';
 import { habitsRoutes } from './modules/habits/habits.routes.js';
@@ -139,6 +141,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
       await scope.register(notificationsRoutes, { prefix: '/notifications', services });
       await scope.register(aiRoutes, { prefix: '/ai', services, release });
       await scope.register(versionRoutes, { release });
+      await scope.register(devdocsRoutes, { prefix: '/devdocs', ctx, devdocs: new DevDocsService() });
       scope.get('/dashboard', async (req) => services.dashboard.overview(req.user.id));
       scope.get('/dashboard/week-progress', async (req) => services.dashboard.weeklyProgress(req.user.id));
     },

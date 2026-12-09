@@ -11,6 +11,7 @@ import { Segmented } from '../components/ui';
 import { RegenerateCodesSheet } from '../components/vault/RegenerateCodesSheet';
 import { ResetVaultSheet } from '../components/vault/ResetVaultSheet';
 import type { VaultNavState } from '../components/vault/vault-state';
+import { canViewCodeDocs } from '../lib/docs-access';
 import { PALETTES, usePalette, useTheme } from '../lib/theme';
 import { FRONT_INFO, useFlag } from '../lib/useAppInfo';
 import { RECOVERY_CODE_COUNT } from '../lib/vault-recovery';
@@ -22,6 +23,7 @@ export function SettingsPage() {
   // carregam (undefined) ela fica de fora, para não piscar nem buscar /ai/* à toa (BUG-QA-D1).
   // Desligada, as configurações salvas ficam intactas.
   const aiOff = useFlag('assistente_ia') !== true;
+  const me = useApi<User>('/auth/me');
   return (
     <main className="page settings">
       <PageHeader title="Ajustes" sub={aiOff ? 'Perfil, aparência e segurança' : 'Perfil, aparência, assistente de IA e segurança'} />
@@ -38,6 +40,12 @@ export function SettingsPage() {
       </div>
       <p className="footnote secondary" style={{ marginTop: 'var(--s-6)', textAlign: 'center' }}>
         <Link to="/guide">Guia de uso</Link> · <Link to="/version">Versão <span className="num">{FRONT_INFO.version}</span></Link>
+        {canViewCodeDocs(me.data) && (
+          <>
+            {' · '}
+            <Link to="/docfilescode">Código por tela</Link>
+          </>
+        )}
       </p>
     </main>
   );

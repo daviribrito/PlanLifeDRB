@@ -4,6 +4,7 @@ import type { JwtClaims } from '../../db/types.js';
 import { isValidTimeZone } from '../../lib/dates.js';
 import { layoutError } from '../../lib/home-layout.js';
 import { notFound, parse } from '../../lib/errors.js';
+import { type Permission, userPermissions } from '../../lib/permissions.js';
 
 export interface User {
   id: string;
@@ -13,6 +14,8 @@ export interface User {
   /** Layout da tela de Início no formato de `lib/home-layout.ts`; `null` = layout padrão. */
   homeLayout: string | null;
   createdAt: string;
+  /** Permissões extras (ADR 0008), ex.: `docs_codigo` libera /docfilescode. */
+  permissions: Permission[];
 }
 
 interface PerfilRow {
@@ -51,6 +54,7 @@ export class AuthService {
       ),
     );
     if (!row) throw notFound('Usuário');
+    const permissions = await userPermissions(this.ctx, userId);
     return {
       id: userId,
       email,
@@ -58,6 +62,7 @@ export class AuthService {
       timezone: row.fuso_horario,
       homeLayout: row.layout_inicio ?? null,
       createdAt: row.created_at ?? row.criado_em,
+      permissions,
     };
   }
 

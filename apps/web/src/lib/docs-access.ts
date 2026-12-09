@@ -9,3 +9,11 @@ export function canViewDocs(page: 'version' | 'guide', user: User | undefined): 
   void user;
   return true;
 }
+
+/**
+ * /docfilescode (telas, campos e código atual): só com a permissão `docs_codigo` (ADR 0008).
+ * Isto só esconde a página; quem barra de verdade é a API (/api/devdocs responde 403).
+ */
+export function canViewCodeDocs(user: User | undefined): boolean {
+  return !!user?.permissions?.includes('docs_codigo');
+}

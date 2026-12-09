@@ -9,7 +9,7 @@ import { DocsPageLoading, LazyBoundary } from './components/PageLoading';
 import { Backdrop, TopBar } from './components/Shell';
 import { Toaster } from './components/Toast';
 import { UpdateBanner } from './components/UpdateBanner';
-import { canViewDocs } from './lib/docs-access';
+import { canViewCodeDocs, canViewDocs } from './lib/docs-access';
 import { useFlag } from './lib/useAppInfo';
 import { HomePage } from './pages/Home';
 import { LoginPage } from './pages/Login';
@@ -38,6 +38,22 @@ const VersionPage = lazy(() => import('./pages/Version').then((m) => ({ default:
 const GuidePage = lazy(() => import('./pages/Guide').then((m) => ({ default: m.GuidePage })));
 
 const DOCS_TITLE = { version: 'Versão do sistema', guide: 'Guia de uso' } as const;
+
+// /docfilescode: telas, campos e código atual. Chunk próprio, pedido só por quem tem docs_codigo (ADR 0008).
+const DocFilesCodePage = lazy(() => import('./pages/DocFilesCode').then((m) => ({ default: m.DocFilesCodePage })));
+
+/** Sem a permissão volta para o Início; a API também barra (/api/devdocs responde 403). */
+function CodeDocsRoute({ children }: { children: ReactNode }) {
+  const me = useApi<User>('/auth/me');
+  const loading = <DocsPageLoading title="Código por tela" />;
+  if (me.isLoading) return loading;
+  if (!canViewCodeDocs(me.data)) return <Navigate to="/" replace />;
+  return (
+    <LazyBoundary>
+      <Suspense fallback={loading}>{children}</Suspense>
+    </LazyBoundary>
+  );
+}
 
 /** /version e /guide: só logado (garantido acima) e, se um dia restringirmos, por `canViewDocs`. */
 function DocsRoute({ page, children }: { page: 'version' | 'guide'; children: ReactNode }) {
@@ -158,6 +174,14 @@ function AuthedApp() {
             <DocsRoute page="guide">
               <GuidePage />
             </DocsRoute>
+          }
+        />
+        <Route
+          path="/docfilescode"
+          element={
+            <CodeDocsRoute>
+              <DocFilesCodePage />
+            </CodeDocsRoute>
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />

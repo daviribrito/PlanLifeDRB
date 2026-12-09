@@ -8,7 +8,8 @@
   ],
   "functions": {
     "api/index.ts": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "apps/{web,api}/src/**"
     }
   },
   "regions": ["iad1"],

@@ -16,6 +16,10 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Página `/docfilescode`: código por tela** (ADR 0008; aguardando QA; MINOR, rotas novas `GET /api/devdocs/screens`,
+  `/screens/:id` e `/file`). Tela por tela e campo por campo, mostra o arquivo de cada parte, a rota da API e o serviço,
+  com desenho animado da tela e o código atual lido do repositório. Só abre com a permissão `docs_codigo` (tabela nova
+  `permissoes`, com RLS e sem escrita pelo app); `/api/auth/me` passa a trazer `permissions`.
 - **Ambiente de homologação separado da produção** (ADR 0007; aguardando QA; MINOR, sem rota nova). O deploy de
   preview da branch `dev` usa o schema `planlifedrb_dev` no mesmo projeto Supabase, com as mesmas tabelas e o mesmo
   RLS da produção. A API escolhe o schema por `DB_SCHEMA` e o front por `VITE_DB_SCHEMA` (padrão `planlifedrb`).

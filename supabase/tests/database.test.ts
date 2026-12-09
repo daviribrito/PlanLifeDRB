@@ -22,7 +22,7 @@ describe('Estrutura e permissões', () => {
     const schemas = await db.query<{ n: string }>(`select nspname as n from pg_namespace where nspname in ('ecossistema','planlifedrb') order by 1`);
     expect(schemas.rows.map((r) => r.n)).toEqual(['ecossistema', 'planlifedrb']);
     const t = await db.query<{ c: number }>(`select count(*)::int as c from pg_tables where schemaname = 'planlifedrb'`);
-    expect(t.rows[0]!.c).toBe(21);
+    expect(t.rows[0]!.c).toBe(22);
   });
 
   it(nome('DB-02'), async () => {
@@ -34,6 +34,8 @@ describe('Estrutura e permissões', () => {
     // vault_sessions e idempotency_keys são acessíveis apenas pela service_role —
     // REVOKE ALL from anon, authenticated + sem política é a proteção intencional.
     const serviceRoleOnly = new Set(['vault_sessions', 'idempotency_keys']);
+    // permissoes (ADR 0008): o usuário só lê as próprias linhas; conceder é só pela service role.
+    const readOnly = new Set(['permissoes']);
     const tables = await db.query<{ tablename: string; rowsecurity: boolean }>(`select tablename, rowsecurity from pg_tables where schemaname = 'planlifedrb'`);
     const policies = await db.query<{ tablename: string; roles: string[] | string; qual: string; with_check: string; cmd: string }>(
       `select tablename, roles::text[] as roles, qual, with_check, cmd from pg_policies where schemaname = 'planlifedrb'`,
@@ -43,9 +45,10 @@ describe('Estrutura e permissões', () => {
       if (serviceRoleOnly.has(t.tablename)) continue;
       const p = policies.rows.find((x) => x.tablename === t.tablename);
       expect(p, `${t.tablename} sem política`).toBeTruthy();
-      expect(p!.cmd).toBe('ALL');
+      expect(p!.cmd).toBe(readOnly.has(t.tablename) ? 'SELECT' : 'ALL');
+      if (readOnly.has(t.tablename)) expect(policies.rows.filter((x) => x.tablename === t.tablename)).toHaveLength(1);
       expect(String(p!.roles)).toContain('authenticated');
-      for (const expr of [p!.qual, p!.with_check]) {
+      for (const expr of readOnly.has(t.tablename) ? [p!.qual] : [p!.qual, p!.with_check]) {
         expect(expr).toMatch(/auth\.uid\(\)/);
         expect(expr).toMatch(/user_id/);
         expect(expr).toMatch(/allowed_apps/);

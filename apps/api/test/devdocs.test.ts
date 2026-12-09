@@ -66,7 +66,7 @@ describe('devdocs: permissão docs_codigo', () => {
     expect(r.statusCode).toBe(403);
     expect(r.json().error.code).toBe('FORBIDDEN');
     expect((await t.req({ method: 'GET', url: '/api/devdocs/screens/assistente' })).statusCode).toBe(403);
-    expect((await t.req({ method: 'GET', url: `/api/devdocs/file?path=${encodeURIComponent('apps/web/src/components/AiAssistant.tsx')}` })).statusCode).toBe(403);
+    expect((await t.req({ method: 'GET', url: `/api/devdocs/file?arquivo=${encodeURIComponent('apps/web/src/components/AiAssistant.tsx')}` })).statusCode).toBe(403);
   });
 
   it('a permissão de um usuário não vale para outro', async () => {
@@ -122,13 +122,24 @@ describe('devdocs: conteúdo', () => {
   it('arquivo inteiro só se estiver no manifesto', async () => {
     t = await createTestApp();
     await grant(t, t.userId);
-    const ok = await t.req({ method: 'GET', url: `/api/devdocs/file?path=${encodeURIComponent('apps/web/src/components/AiAssistant.tsx')}` });
+    const ok = await t.req({ method: 'GET', url: `/api/devdocs/file?arquivo=${encodeURIComponent('apps/web/src/components/AiAssistant.tsx')}` });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().code).toContain('export function AiAssistant');
     for (const path of ['.env', 'package.json', '../.env', 'apps/api/src/../../.env', 'apps/api/src/config.ts']) {
-      const r = await t.req({ method: 'GET', url: `/api/devdocs/file?path=${encodeURIComponent(path)}` });
+      const r = await t.req({ method: 'GET', url: `/api/devdocs/file?arquivo=${encodeURIComponent(path)}` });
       expect(r.statusCode, path).toBe(400);
     }
     expect((await t.req({ method: 'GET', url: '/api/devdocs/file' })).statusCode).toBe(400);
+  });
+
+  it('o `path` que o rewrite da Vercel injeta na query não atrapalha', async () => {
+    t = await createTestApp();
+    await grant(t, t.userId);
+    const r = await t.req({
+      method: 'GET',
+      url: `/api/devdocs/file?arquivo=${encodeURIComponent('apps/web/src/components/AiAssistant.tsx')}&path=devdocs%2Ffile`,
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().file).toBe('apps/web/src/components/AiAssistant.tsx');
   });
 });

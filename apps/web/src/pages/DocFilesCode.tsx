@@ -333,7 +333,7 @@ function FieldCode({ field, index }: { field: DocField; index: number }) {
 }
 
 function FileSheet({ snippet, onClose }: { snippet: DocSnippet; onClose: () => void }) {
-  const file = useApi<DocFile>(`/devdocs/file?path=${encodeURIComponent(snippet.file)}`);
+  const file = useApi<DocFile>(`/devdocs/file?arquivo=${encodeURIComponent(snippet.file)}`);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!file.data) return;

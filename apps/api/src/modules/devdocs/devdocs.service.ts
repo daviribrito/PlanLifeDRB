@@ -19,7 +19,8 @@ export interface Snippet {
 }
 
 const screenIdSchema = z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Tela inválida') });
-const fileQuerySchema = z.object({ path: z.string().min(1).max(200) });
+// rquivo, não path: o rewrite da Vercel (/api/:path*) injeta um path próprio na query e sobrescreveria o nosso.
+const fileQuerySchema = z.object({ arquivo: z.string().min(1).max(200) });
 
 /**
  * Lê o código-fonte atual do repositório para a página /docfilescode.
@@ -55,7 +56,7 @@ export class DevDocsService {
 
   /** Arquivo inteiro (só os permitidos). */
   async getFile(query: unknown) {
-    const { path } = parse(fileQuerySchema, query);
+    const { arquivo: path } = parse(fileQuerySchema, query);
     if (!ALLOWED_FILES.has(path)) throw badRequest('Arquivo fora da documentação');
     const lines = await this.lines(path);
     return { file: path, lineCount: lines.length, code: lines.join('\n') };

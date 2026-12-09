@@ -108,8 +108,9 @@ describe('PL-036 (QA independente) — /vault/setup', () => {
   it('setup em voo não sobrescreve Cofre confirmado: confirmar durante o setup → 409 e o Cofre antigo continua abrindo', async () => {
     t = await createTestApp();
     const s = (await setup(MASTER)).json();
-    // o setup leva ~3 scrypt, a confirmação 1: a confirmação termina primeiro
-    const [late, ok] = await Promise.all([setup('outra palavra mestre longa'), post('/api/vault/setup/confirm', { masterPassword: MASTER, code: code(s.secret) })]);
+    // o setup leva ~3 scrypt, a confirmação 1. A confirmação sai primeiro para não depender só dessa proporção:
+    // no CI (runner lento, arquivos em paralelo) a ordem chegou a inverter quando os dois saíam juntos.
+    const [ok, late] = await Promise.all([post('/api/vault/setup/confirm', { masterPassword: MASTER, code: code(s.secret) }), setup('outra palavra mestre longa')]);
     expect(ok.statusCode, ok.body).toBe(200);
     expect(late.statusCode).toBe(409);
     await post('/api/vault/lock', {});

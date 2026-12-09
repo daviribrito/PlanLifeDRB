@@ -264,17 +264,17 @@ Contexto: no dia 08/12 o sistema foi colocado em produção pela primeira vez (f
 | Caminho da produção nunca exercitado antes da produção (runtime Node, ESM na raiz, token ES256, conexão com SSL/pooler) | INC-04, 05, 07, 08 | Corrigido caso a caso. Prevenção pendente. |
 | Configuração de infraestrutura corrigida por tentativa e erro, sem ler o log desde o início | INC-03 | Resolvido. Lição registrada. |
 | Variáveis criadas automaticamente pela integração Vercel↔Supabase sem inventário | INC-07, 08 | Código não depende mais de `SUPABASE_JWT_SECRET`. Inventário pendente. |
-| Sem CI: testes quebrados chegam ao `main` e vão direto para produção | INC-09, e indiretamente todos | Pendente. |
+| Sem CI: testes quebrados chegam ao `main` e vão direto para produção | INC-09, e indiretamente todos | CI criado em 2026-12-08 (`.github/workflows/ci.yml`). Bloquear merge depende de proteção de branch no GitHub (pendente). |
 | Análise do sintoma antes da causa (front tratado antes de confirmar o 401 da API) | INC-06 → INC-07 | Lição registrada. |
 | Concorrência e regras duplicadas sem critério de aceite | Q1, Q4 | Corrigido nos casos encontrados. |
 
 ### Pendências para evitar repetição
 
-1. **CI no GitHub Actions** rodando `npm test -w apps/api`, `npm test -w apps/web`, `npm run typecheck` e `npm run build:web` a cada push, bloqueando o merge se falhar.
+1. ~~**CI no GitHub Actions**~~ **Feito em 2026-12-08:** `.github/workflows/ci.yml` roda em push e pull request para `main` (Node 22, `npm ci`), com um job separado para cada verificação: testes da API, do front e do Supabase, `typecheck` e `build:web`. Um job que falha não impede os outros de mostrar o resultado. Falta ligar a proteção de branch em `main` exigindo esses checks, para o merge ficar de fato bloqueado. A Vercel continua publicando a cada push, independente do CI.
 2. **Teste de fumaça pós-deploy:** chamar `/api/health` e uma rota autenticada na URL de produção depois de cada deploy.
 3. **Homologação:** usar os deploys de preview da Vercel com um projeto Supabase de teste antes de ir para `main`.
 4. **SSL com verificação:** incluir o certificado CA do Supabase e ligar `rejectUnauthorized` (fecha o risco aceito no INC-08).
 5. **ADR da conexão em produção:** registrar a escolha de `POSTGRES_URL` (pooler) e do SSL, conforme a regra de ADRs do projeto.
 6. **Inventário de variáveis:** listar quais variáveis da Vercel a API realmente lê e remover as que não são usadas.
 7. **Bugs de QA abertos:** A2, N2, N3, N4.
-8. **Teste de desempenho instável:** `qa-n-habits-weekly.test.ts` (limite de 500 ms) falha conforme a carga da máquina.
+8. **Teste de desempenho instável:** `qa-n-habits-weekly.test.ts` (limite de 500 ms) falha conforme a carga da máquina. **Decisão:** o limite passou a ler `PERF_BUDGET_MS` (padrão 500 ms local); o CI usa 2000 ms. Não excluímos o teste nem usamos retry, porque ele ainda pega regressões grosseiras de desempenho e um retry só esconderia a oscilação.

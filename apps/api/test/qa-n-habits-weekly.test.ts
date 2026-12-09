@@ -368,7 +368,9 @@ describe('QA desempenho (in-process)', () => {
     const c = await times('?from=2025-12-01&to=2026-12-01');
     expect(c.total).toBe(10 * 366);
     expect(c.withTime).toBe(10 * 366); // todos registrados entre 07h e 18h SP no próprio dia
-    expect(wk).toBeLessThan(500);
-    expect(ct).toBeLessThan(500);
+    // Limite ajustável: 500 ms local; o CI usa PERF_BUDGET_MS maior porque o runner oscila (ver .github/workflows/ci.yml).
+    const budget = Number(process.env.PERF_BUDGET_MS) || 500;
+    expect(wk).toBeLessThan(budget);
+    expect(ct).toBeLessThan(budget);
   }, 60_000);
 });

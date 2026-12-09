@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Cada suíte roda num job próprio: a falha de uma não esconde o resultado das outras.
+      fail-fast: false
+      matrix:
+        include:
+          - name: Testes API
+            run: npm test -w apps/api
+          - name: Testes Web
+            run: npm test -w apps/web
+          - name: Testes Supabase
+            run: npm test -w supabase
+          - name: Typecheck
+            run: npm run typecheck
+          - name: Build Web
+            run: npm run build:web
+    env:
+      # Teste de desempenho (apps/api/test/qa-n-habits-weekly.test.ts): o runner
+      # compartilhado oscila mais que a máquina local. 2000 ms ainda pega regressão
+      # grosseira (ex.: consulta O(n²)); localmente o limite segue 500 ms.
+      PERF_BUDGET_MS: '2000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}

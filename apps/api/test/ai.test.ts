@@ -46,7 +46,7 @@ describe('IA: configurações', () => {
 
     await configureGemini();
     const s = (await t.req({ method: 'GET', url: '/api/ai/settings' })).json();
-    expect(s).toMatchObject({ configured: true, provider: 'gemini', model: 'gemini-flash-latest', hasApiKey: true, apiKeyPreview: '••••1234' });
+    expect(s).toMatchObject({ configured: true, provider: 'gemini', model: 'gemini-3.5-flash-lite', hasApiKey: true, apiKeyPreview: '••••1234' });
     expect(JSON.stringify(s)).not.toContain('AIzaSy');
     const raw = (await t.ctx.adb.asService((db) => db.get<{ api_key_enc: string }>('SELECT api_key_enc FROM planlifedrb.ai_settings WHERE user_id = $1', [t.userId])))!;
     expect(raw.api_key_enc).not.toContain('AIzaSy');
@@ -72,7 +72,7 @@ describe('IA: configurações', () => {
     await configureGemini();
     const res = (await t.req({ method: 'POST', url: '/api/ai/settings/test' })).json();
     expect(res).toMatchObject({ ok: true, reply: 'OK' });
-    expect(calls[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent');
+    expect(calls[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
     expect(calls[0]!.headers['x-goog-api-key']).toBe('AIzaSy-test-key-1234');
   });
 

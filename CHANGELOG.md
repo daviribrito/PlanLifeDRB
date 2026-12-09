@@ -123,6 +123,7 @@ Próximo corte previsto: **0.2.0**.
 - **Assistente de IA: provedor lento não derruba mais a requisição com 504 genérico** (aguardando QA; PATCH). Cada chamada ao
   provedor tem limite de 25 s e devolve `AI_PROVIDER_TIMEOUT` com mensagem legível; o agente não inicia nova chamada
   depois de 30 s e devolve o que já fez. Tempo máximo da função na Vercel subiu de 30 s para 60 s.
+  Modelo padrão do Gemini passou de `gemini-flash-latest` (travava) para `gemini-3.5-flash-lite`.
 - Rotina: a pílula ao vivo mostrava "Agora: X · até" sem horário quando o item não tinha hora de fim (BUG-QA-M1,
   baixa; verificado pelo QA em 2026-12-04). Agora mostra o mesmo fim que a grade desenha (início + 30 min). O relógio da pílula passa a
   virar no minuto cheio e se atualiza ao voltar para a aba.

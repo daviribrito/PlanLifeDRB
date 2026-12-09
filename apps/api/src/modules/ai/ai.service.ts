@@ -15,8 +15,9 @@ export const AI_PROVIDERS = [
   {
     id: 'gemini',
     name: 'Google Gemini',
-    defaultModel: 'gemini-flash-latest',
-    suggestedModels: ['gemini-flash-latest', 'gemini-pro-latest', 'gemini-2.5-flash', 'gemini-2.5-pro'],
+    // gemini-flash-latest passou a travar (>25 s) e a família 2.5 não aceita contas novas; 3.5-flash-lite verificado em 2026-12-09.
+    defaultModel: 'gemini-3.5-flash-lite',
+    suggestedModels: ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'],
     requiresApiKey: true,
     keyUrl: 'https://aistudio.google.com/apikey',
   },

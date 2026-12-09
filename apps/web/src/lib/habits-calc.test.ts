@@ -24,6 +24,7 @@ import {
   todayProgress,
   todayStatus,
   weekCell,
+  weeklyEmptyState,
   weekCompare,
   weekLevel,
   weekMonths,
@@ -281,5 +282,23 @@ describe('horários dos check-ins (dia 0 = domingo)', () => {
     expect(coverageText(5, 5)).toBe('5 check-ins, todos com horário.');
     expect(coverageText(5, 3)).toBe('3 de 5 check-ins com horário. Os marcados depois do dia ficam fora do mapa.');
     expect(coverageText(2, 9)).toBe('2 check-ins, todos com horário.');
+  });
+});
+
+
+describe('weeklyEmptyState', () => {
+  const weeks = [{ weekStart: '2026-11-23' }, { weekStart: '2026-11-30' }, { weekStart: '2026-12-07' }];
+  const habit = (startDate: string, done: number[]) => ({ startDate, weeks: done.map((d) => ({ done: d })) });
+  it('conta nova sem check-in → new', () => {
+    expect(weeklyEmptyState({ weeks, habits: [habit('2026-12-09', [0, 0, 0])] })).toBe('new');
+  });
+  it('hábito antigo sem check-in no período → idle', () => {
+    expect(weeklyEmptyState({ weeks, habits: [habit('2026-12-09', [0, 0, 0]), habit('2026-01-01', [0, 0, 0])] })).toBe('idle');
+  });
+  it('um check-in em qualquer semana → mostra a grade', () => {
+    expect(weeklyEmptyState({ weeks, habits: [habit('2026-01-01', [0, 1, 0])] })).toBeNull();
+  });
+  it('lixo na contagem não vira check-in', () => {
+    expect(weeklyEmptyState({ weeks, habits: [habit('2026-12-09', [Number.NaN, -3, 0])] })).toBe('new');
   });
 });

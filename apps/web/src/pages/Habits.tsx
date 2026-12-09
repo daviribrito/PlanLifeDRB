@@ -25,6 +25,7 @@ import {
   todayProgress,
   todayStatus,
   weekCompare,
+  weeklyEmptyState,
   weekPercent,
   yearRange,
 } from '../lib/habits-calc';
@@ -186,6 +187,8 @@ export function HabitsPage() {
               <SectionError text="Não deu para carregar a comparação." onRetry={() => void weekly.refetch()} />
             ) : !weekly.data ? (
               <Skeleton h={48 + list.length * 26} r={14} />
+            ) : weeklyEmptyState(weekly.data) ? (
+              <WeeklyEmpty state={weeklyEmptyState(weekly.data)!} weeks={weekly.data.weeks.length} />
             ) : (
               <WeekMatrix data={weekly.data} today={today} fallbackColor={FALLBACK} />
             )}
@@ -1047,5 +1050,17 @@ function EditHabitSheet({ habit, onClose, onDelete, onArchived }: { habit: Habit
         </button>
       </div>
     </Sheet>
+  );
+}
+
+/** Comparação semanal sem nenhum check-in no período: diz o porquê em vez de uma grade toda apagada. */
+function WeeklyEmpty({ state, weeks }: { state: 'new' | 'idle'; weeks: number }) {
+  const period = weeks >= 53 ? 'no último ano' : `nas últimas ${weeks} semanas`;
+  return (
+    <Empty icon={<HabitsIcon size={22} />} title={state === 'new' ? 'Ainda não há semanas registradas' : `Nenhum check-in ${period}`}>
+      {state === 'new'
+        ? 'Marque um hábito como feito e a comparação semana a semana começa a aparecer aqui.'
+        : 'Marque um hábito como feito nesta semana para a comparação voltar a aparecer, ou aumente o período.'}
+    </Empty>
   );
 }

@@ -293,6 +293,18 @@ export function weekCell(w: WeekCount, o: { startDate?: string; today: string })
   return { kind: 'open', level: weekLevel(p), percent: p, current, label: `${name}: ${nonNeg(w.done)} de ${nonNeg(w.target)}, ${p}%` };
 }
 
+/**
+ * Estado vazio da comparação semanal: sem nenhum check-in no período a grade fica toda apagada e não diz nada.
+ * - `'new'`: todos os hábitos começaram dentro do período (conta nova): ainda não há semanas registradas;
+ * - `'idle'`: algum hábito é mais antigo que o período, mas não teve check-in nessas semanas;
+ * - `null`: há pelo menos um check-in, mostra a grade.
+ */
+export function weeklyEmptyState(data: { weeks: { weekStart: string }[]; habits: { startDate: string; weeks: { done: number }[] }[] }): 'new' | 'idle' | null {
+  if (data.habits.some((h) => h.weeks.some((w) => nonNeg(w.done) > 0))) return null;
+  const first = data.weeks[0]?.weekStart;
+  return first && data.habits.some((h) => h.startDate < first) ? 'idle' : 'new';
+}
+
 /** Rótulos de mês das colunas de semana (na semana que contém o dia 1, ou na primeira coluna). */
 export function weekMonths(weeks: { weekStart: string; weekEnd: string }[]): string[] {
   return weeks.map((w, i) => {

@@ -248,7 +248,8 @@ você costuma marcar e as notas recentes.
 
 **Semana a semana**: uma linha por hábito (e o Total), uma coluna por semana, com a cor mais forte quanto mais da
 meta você cumpriu. Escolha 12 semanas, 26 semanas ou 1 ano. A semana atual aparece listrada, porque ainda está em
-andamento.
+andamento. Enquanto não houver nenhum check-in no período, a seção avisa "Ainda não há semanas registradas" (ou
+"Nenhum check-in nas últimas semanas", se o hábito já é antigo) em vez de mostrar a grade vazia.
 
 **Horários dos check-ins**: um mapa de dia da semana × hora com quando você marca seus hábitos, no seu fuso.
 Filtre por hábito e por período (30 dias, 90 dias ou 12 meses). Só entram marcações feitas no próprio dia: as

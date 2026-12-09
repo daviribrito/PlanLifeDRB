@@ -120,6 +120,9 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Datas voltavam em formato errado no ambiente real** (aguardando QA; PATCH). O Postgres devolvia colunas `date` como
+  data/hora (`2026-12-10T00:00:00.000Z`): eventos criados (inclusive pelo assistente) não apareciam no dia certo da
+  agenda. Agora voltam como `YYYY-MM-DD`, igual aos testes.
 - **Assistente de IA: provedor lento não derruba mais a requisição com 504 genérico** (aguardando QA; PATCH). Cada chamada ao
   provedor tem limite de 25 s e devolve `AI_PROVIDER_TIMEOUT` com mensagem legível; o agente não inicia nova chamada
   depois de 30 s e devolve o que já fez. Tempo máximo da função na Vercel subiu de 30 s para 60 s.

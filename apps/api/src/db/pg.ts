@@ -10,7 +10,9 @@ pg.types.setTypeParser(PG_OID.time, (val: string) => val.slice(0, 5)); // HH:MM:
 pg.types.setTypeParser(PG_OID.timestamptz, (val: string) => new Date(val).toISOString());
 pg.types.setTypeParser(PG_OID.int8, (val: string) => Number(val));
 pg.types.setTypeParser(PG_OID.numeric, (val: string) => parseFloat(val));
-// date (1082): pg já retorna 'YYYY-MM-DD' — sem override necessário.
+// date (1082): sem este parser o pg devolve um Date (meia-noite local), que vira '2026-12-10T00:00:00.000Z'
+// no JSON e quebra toda comparação com 'YYYY-MM-DD' no front. Mantém o texto como veio do banco.
+pg.types.setTypeParser(PG_OID.date, (val: string) => val);
 // jsonb (3802): pg já parseia para objeto — sem override necessário.
 
 type PoolClient = pg.PoolClient;

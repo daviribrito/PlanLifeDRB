@@ -124,7 +124,8 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
-- **Hábitos: "Semana a semana" e "Horários dos check-ins" davam erro na Vercel** (aguardando QA; PATCH). O rewrite`n  `/api/:path*` acrescenta `path` à query e os schemas estritos respondiam 400; a entrada serverless agora tira esse
+- **Hábitos: "Semana a semana" e "Horários dos check-ins" davam erro na Vercel** (aguardando QA; PATCH). O rewrite
+  `/api/:path*` acrescenta `path` à query e os schemas estritos respondiam 400; a entrada serverless agora tira esse
   parâmetro (`lib/vercel-url.ts`). Sem nenhum check-in no período, "Semana a semana" mostra uma mensagem em vez da
   grade vazia.
 - **Datas voltavam em formato errado no ambiente real** (aguardando QA; PATCH). O Postgres devolvia colunas `date` como

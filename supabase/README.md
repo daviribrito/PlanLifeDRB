@@ -75,6 +75,11 @@ do ecossistema (`ecossistema.apps.slug = 'planlifedrb_dev'`), com as mesmas tabe
 5. **Primeiro acesso:** no preview, use **Criar conta / ativar** com o mesmo e-mail e senha da produção. A conta é
    vinculada ao `planlifedrb_dev` e passa a ter dados próprios lá.
 
+**Problemas já vistos na primeira configuração (2026-12-09):**
+- `schema "planlifedrb_dev" does not exist`: os arquivos de `migrations-dev/` rodaram fora de ordem. Comece pelo `..._planlifedrb_schema.sql`.
+- Vínculo falha com `406 PGRST106 Invalid schema: planlifedrb_dev`: o schema não foi salvo em **Exposed schemas**. Salve e rode `notify pgrst, 'reload schema';`.
+- Tela logada que volta para o login em ~2 s, com 403 em `/api/*`: o front foi gerado sem `VITE_DB_SCHEMA`. Variável nova da Vercel só entra num build novo a partir do git; "Redeploy" de um deploy antigo pode manter as variáveis antigas.
+
 **Migration nova:** crie em `migrations/`, rode `npm run render:dev -w supabase` e commite também o arquivo gerado.
 O teste `tests/dev-schema.test.ts` falha no CI se `migrations-dev/` estiver desatualizado.
 

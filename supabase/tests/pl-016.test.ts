@@ -88,7 +88,7 @@ describe('Estrutura: conferência após PL-016', () => {
     const r = await db.query<{ c: number; all_rls: boolean }>(
       `select count(*)::int as c, bool_and(rowsecurity) as all_rls from pg_tables where schemaname = 'planlifedrb'`,
     );
-    expect(r.rows[0]!.c).toBe(22);
+    expect(r.rows[0]!.c).toBe(23);
     expect(r.rows[0]!.all_rls).toBe(true);
   });
 });

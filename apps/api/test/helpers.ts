@@ -85,6 +85,10 @@ export async function createTestApp(
       logLevel: opts.logStream ? 'info' : 'silent',
       supabaseJwtSecret: TEST_JWT_SECRET,
       dbSchema: adb.schema,
+      // Limites altos por padrão: só os testes de rate limit (rate-limit.test.ts) baixam.
+      rateLimitIpPerMin: 100_000,
+      rateLimitUserPerMin: 100_000,
+      rateLimitAiPerMin: 100_000,
       ...opts.config,
     },
     clock,

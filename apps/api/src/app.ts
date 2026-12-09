@@ -10,6 +10,7 @@ import { ambienteFromChannel, type BuildInfo, loadBuildInfo } from './lib/build-
 import { AppError, validationError } from './lib/errors.js';
 import { resolveFlags } from './lib/flags.js';
 import { LOG_REDACT_PATHS } from './lib/log-redact.js';
+import { limitByIp, limitByUser, RateLimiter } from './lib/rate-limit.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
 import { devdocsRoutes } from './modules/devdocs/devdocs.routes.js';
 import { DevDocsService } from './modules/devdocs/devdocs.service.js';
@@ -117,7 +118,11 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
     message: 'API no ar. As rotas ficam em /api/* (ex.: /api/health). O front-end ainda será construído.',
   }));
 
-  app.get('/api/health', async (_req, reply) => {
+  // Limite de requisições (ADR 0009): por IP nas rotas públicas, por usuário nas logadas.
+  const limiter = new RateLimiter(ctx);
+  const ipLimit = limitByIp(ctx, limiter);
+
+  app.get('/api/health', { onRequest: ipLimit }, async (_req, reply) => {
     try {
       await ctx.adb.asService((db) => db.get('SELECT 1', []));
     } catch (err) {
@@ -127,12 +132,19 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
     return { status: 'ok', time: ctx.clock.now().toISOString() };
   });
 
-  await app.register(publicAuthRoutes, { prefix: '/api/auth', services });
+  await app.register(
+    async (scope) => {
+      scope.addHook('onRequest', ipLimit);
+      await scope.register(publicAuthRoutes, { services });
+    },
+    { prefix: '/api/auth' },
+  );
 
   // Tudo abaixo exige sessão
   await app.register(
     async (scope) => {
       scope.addHook('onRequest', requireAuth(ctx));
+      scope.addHook('onRequest', limitByUser(ctx, limiter));
       await scope.register(privateAuthRoutes, { prefix: '/auth', services });
       await scope.register(routineRoutes, { prefix: '/routine', services });
       await scope.register(habitsRoutes, { prefix: '/habits', services });

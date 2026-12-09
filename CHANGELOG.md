@@ -177,6 +177,10 @@ Próximo corte previsto: **0.2.0**.
   `UNAUTHORIZED`).
 
 ### Segurança
+- **Limite de requisições na API** (ADR 0009; aguardando QA; MINOR, tabela nova `rate_limits`). Por minuto: 300 por
+  usuário nas rotas logadas, 10 no chat e no teste da IA, 120 por IP nas rotas públicas. Contador no Postgres
+  (compartilhado entre instâncias serverless), IP só como HMAC, resposta 429 com `Retry-After`, falha aberta se o
+  banco não responder.
 - Configuração do Cofre (`POST /api/vault/setup`): cada palavra mestre nova conta no limite do login (5 em 15 min por conta,
   429 no excesso), para a recusa "igual à senha de login" não servir de teste de senhas. Repetir a palavra da configuração
   pendente não conta. A tela tem texto próprio para o bloqueio. Um pedido em andamento não sobrescreve mais um Cofre já

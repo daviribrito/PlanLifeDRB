@@ -1,6 +1,6 @@
 # Validação de testes — Supabase (ecossistema + PlanLifeDRB)
 
-> Gerado automaticamente por `npm run validate -w supabase` em **09/12/2026, 13:40:14** a partir do resultado do Vitest. Não edite à mão.
+> Gerado automaticamente por `npm run validate -w supabase` em **09/12/2026, 15:31:28** a partir do resultado do Vitest. Não edite à mão.
 
 ## Resumo
 
@@ -66,8 +66,8 @@ Executados manualmente em 09/12/2026:
   1. Subir Postgres limpo
   2. Aplicar emulação do Supabase (papéis, auth.users, auth.uid/jwt)
   3. Aplicar todas as migrações de supabase/migrations em ordem
-- **Resultado esperado:** Todas aplicadas; schemas ecossistema e planlifedrb criados com 22 tabelas no planlifedrb
-- **Resultado obtido:** ✅ passou (10 ms)
+- **Resultado esperado:** Todas aplicadas; schemas ecossistema e planlifedrb criados com 23 tabelas no planlifedrb
+- **Resultado obtido:** ✅ passou (11 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -77,7 +77,7 @@ Executados manualmente em 09/12/2026:
   1. Listar tabelas de public
   2. Listar tabelas de planlifedrb
 - **Resultado esperado:** public vazio; tabelas do app só em planlifedrb
-- **Resultado obtido:** ✅ passou (4 ms)
+- **Resultado obtido:** ✅ passou (6 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -86,8 +86,8 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Ler pg_tables.rowsecurity de cada tabela
   2. Ler pg_policies e conferir auth.uid() = user_id e allowed_apps ? planlifedrb em USING e WITH CHECK
-- **Resultado esperado:** 100% das tabelas com RLS ativo; tabelas normais com política para authenticated; permissoes só com política de SELECT (ADR 0008); vault_sessions e idempotency_keys sem política (REVOKE ALL — só service_role)
-- **Resultado obtido:** ✅ passou (23 ms)
+- **Resultado esperado:** 100% das tabelas com RLS ativo; tabelas normais com política para authenticated; permissoes só com política de SELECT (ADR 0008); vault_sessions, idempotency_keys e rate_limits sem política (REVOKE ALL — só service_role)
+- **Resultado obtido:** ✅ passou (24 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -97,7 +97,7 @@ Executados manualmente em 09/12/2026:
   1. has_schema_privilege para os 3 papéis
   2. Criar tabela nova no schema e checar privilégio herdado
 - **Resultado esperado:** USAGE nos 3 papéis; tabela nova já nasce com privilégios (default privileges)
-- **Resultado obtido:** ✅ passou (16 ms)
+- **Resultado obtido:** ✅ passou (25 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -109,7 +109,7 @@ Executados manualmente em 09/12/2026:
   1. Inserir em auth.users com raw_user_meta_data {origin_app: planlifedrb, nome, versao_termos, termos_aceitos}
   2. Ler raw_app_meta_data e planlifedrb.perfis
 - **Resultado esperado:** allowed_apps = ["planlifedrb"], chaves existentes preservadas (provider), perfil com nome, versão e termos_aceitos_em = now()
-- **Resultado obtido:** ✅ passou (27 ms)
+- **Resultado obtido:** ✅ passou (161 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -118,7 +118,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Inserir usuário sem origin_app (ex.: criado pelo painel)
 - **Resultado esperado:** allowed_apps = [] e nenhum perfil criado
-- **Resultado obtido:** ✅ passou (4 ms)
+- **Resultado obtido:** ✅ passou (5 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -127,7 +127,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Inserir usuário com origin_app = "hacker_app"
 - **Resultado esperado:** INSERT falha (APP_DESCONHECIDO); nenhum usuário criado
-- **Resultado obtido:** ✅ passou (7 ms)
+- **Resultado obtido:** ✅ passou (11 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -138,7 +138,7 @@ Executados manualmente em 09/12/2026:
   2. Inserir com versao_termos antiga
   3. Inserir sem nome
 - **Resultado esperado:** Os três INSERTs falham (TERMOS_NAO_ACEITOS / TERMOS_VERSAO_INVALIDA / NOME_OBRIGATORIO)
-- **Resultado obtido:** ✅ passou (8 ms)
+- **Resultado obtido:** ✅ passou (14 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -148,7 +148,7 @@ Executados manualmente em 09/12/2026:
   1. Registrar app "estoque" com estoque.perfis no contrato
   2. Cadastrar usuário com origin_app = estoque
 - **Resultado esperado:** allowed_apps = ["estoque"], perfil só em estoque.perfis, nada em planlifedrb.perfis
-- **Resultado obtido:** ✅ passou (6 ms)
+- **Resultado obtido:** ✅ passou (9 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -160,7 +160,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário cadastrado pelo estoque
   2. Chamar planlifedrb.vincular_usuario_existente como authenticated (JWT dele)
 - **Resultado esperado:** Retorna {status: LINKED}; allowed_apps = ["estoque","planlifedrb"]; perfil criado em planlifedrb.perfis
-- **Resultado obtido:** ✅ passou (20 ms)
+- **Resultado obtido:** ✅ passou (30 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -169,7 +169,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Chamar a RPC duas vezes para o mesmo usuário
 - **Resultado esperado:** 2ª chamada retorna ALREADY_ACTIVE; 1 perfil; planlifedrb aparece uma vez em allowed_apps
-- **Resultado obtido:** ✅ passou (21 ms)
+- **Resultado obtido:** ✅ passou (27 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -179,7 +179,7 @@ Executados manualmente em 09/12/2026:
   1. Chamar como anon
   2. Chamar autenticado com versão de termos antiga
 - **Resultado esperado:** anon: sem permissão de execução; versão errada: TERMOS_VERSAO_INVALIDA e nada gravado
-- **Resultado obtido:** ✅ passou (25 ms)
+- **Resultado obtido:** ✅ passou (27 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -192,7 +192,7 @@ Executados manualmente em 09/12/2026:
   2. A tenta ler, alterar e apagar o evento de B
   3. A tenta inserir linha com user_id de B
 - **Resultado esperado:** A só vê o próprio; update/delete em B afetam 0 linhas; insert com user_id alheio é bloqueado
-- **Resultado obtido:** ✅ passou (49 ms)
+- **Resultado obtido:** ✅ passou (52 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -202,7 +202,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário com dados no app
   2. Consultar com JWT cujo allowed_apps não tem planlifedrb (ex.: token antigo antes do refresh)
 - **Resultado esperado:** 0 linhas visíveis e insert bloqueado, mesmo com auth.uid() correto
-- **Resultado obtido:** ✅ passou (15 ms)
+- **Resultado obtido:** ✅ passou (14 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -211,7 +211,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Consultar e inserir como anon
 - **Resultado esperado:** 0 linhas e insert bloqueado
-- **Resultado obtido:** ✅ passou (14 ms)
+- **Resultado obtido:** ✅ passou (17 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -220,7 +220,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. A tenta criar check-in (com o próprio user_id) no hábito de B
 - **Resultado esperado:** Violação de chave estrangeira; nada gravado
-- **Resultado obtido:** ✅ passou (19 ms)
+- **Resultado obtido:** ✅ passou (14 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -229,7 +229,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Inserir evento sem informar user_id
 - **Resultado esperado:** Linha criada com user_id = auth.uid()
-- **Resultado obtido:** ✅ passou (7 ms)
+- **Resultado obtido:** ✅ passou (8 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -242,7 +242,7 @@ Executados manualmente em 09/12/2026:
   2. Tentar INSERT em vault_entries e ai_settings
   3. Ler o próprio vault_config
 - **Resultado esperado:** Escritas negadas (permission denied); leitura do próprio registro permitida
-- **Resultado obtido:** ✅ passou (26 ms)
+- **Resultado obtido:** ✅ passou (17 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -253,7 +253,7 @@ Executados manualmente em 09/12/2026:
   2. Tentar INSERT direto em planlifedrb.perfis
   3. Tentar alterar termos_aceitos_em do próprio perfil
 - **Resultado esperado:** Tudo negado; apenas nome, fuso_horario e layout_inicio são editáveis
-- **Resultado obtido:** ✅ passou (27 ms)
+- **Resultado obtido:** ✅ passou (16 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -267,7 +267,7 @@ Executados manualmente em 09/12/2026:
   3. A tenta alterar o layout_inicio de B; A com JWT sem planlifedrb tenta alterar o próprio; anon tenta alterar
   4. A volta o próprio layout para NULL
 - **Resultado esperado:** Update próprio aplicado; update em B e com JWT antigo afetam 0 linhas; anon sem permissão; NULL aceito
-- **Resultado obtido:** ✅ passou (42 ms)
+- **Resultado obtido:** ✅ passou (22 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -277,7 +277,7 @@ Executados manualmente em 09/12/2026:
   1. Gravar valores válidos: "1:", "1:A0", "1:A0B5C1D4", "1:Af", 26 widgets distintos
   2. Gravar inválidos: versão 2, letra repetida, hex maiúsculo, comprimento ímpar, código minúsculo, espaço, quebra de linha, sem versão, 27 pares, vazio
 - **Resultado esperado:** Válidos aceitos; todos os inválidos rejeitados pela constraint perfis_layout_inicio_formato
-- **Resultado obtido:** ✅ passou (75 ms)
+- **Resultado obtido:** ✅ passou (55 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -289,7 +289,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário com perfil, evento, hábito e check-in
   2. DELETE em auth.users
 - **Resultado esperado:** Nenhuma linha restante do usuário em planlifedrb
-- **Resultado obtido:** ✅ passou (26 ms)
+- **Resultado obtido:** ✅ passou (31 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -300,7 +300,7 @@ Executados manualmente em 09/12/2026:
   2. Lançamento com valor 0
   3. Hábito "dias da semana" sem dias
 - **Resultado esperado:** Os três rejeitados por CHECK
-- **Resultado obtido:** ✅ passou (13 ms)
+- **Resultado obtido:** ✅ passou (9 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -310,7 +310,7 @@ Executados manualmente em 09/12/2026:
   1. Atualizar evento e perfil
   2. Excluir conta financeira com lançamentos
 - **Resultado esperado:** Timestamps avançam; lançamentos ficam com account_id NULL (user_id preservado)
-- **Resultado obtido:** ✅ passou (45 ms)
+- **Resultado obtido:** ✅ passou (38 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -321,7 +321,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Como authenticated, tentar SELECT em planlifedrb.vault_sessions
 - **Resultado esperado:** Erro "permission denied" — REVOKE ALL impede acesso antes mesmo do RLS
-- **Resultado obtido:** ✅ passou (28 ms)
+- **Resultado obtido:** ✅ passou (33 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -330,7 +330,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Como authenticated, tentar INSERT em planlifedrb.vault_sessions
 - **Resultado esperado:** Erro "permission denied"
-- **Resultado obtido:** ✅ passou (6 ms)
+- **Resultado obtido:** ✅ passou (10 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -339,7 +339,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Como authenticated, tentar UPDATE planlifedrb.perfis set notificacoes_geradas_em = now()
 - **Resultado esperado:** Erro "permission denied for column notificacoes_geradas_em"; coluna permanece NULL
-- **Resultado obtido:** ✅ passou (5 ms)
+- **Resultado obtido:** ✅ passou (10 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -351,7 +351,7 @@ Executados manualmente em 09/12/2026:
   1. Aplicar migrações até vault_sessions inclusive (exclusive PL-016)
   2. Contar tabelas em planlifedrb e verificar rowsecurity
 - **Resultado esperado:** 20 tabelas; rowsecurity = true em todas
-- **Resultado obtido:** ✅ passou (4 ms)
+- **Resultado obtido:** ✅ passou (6 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -362,7 +362,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Como authenticated, tentar SELECT em planlifedrb.idempotency_keys
 - **Resultado esperado:** Erro "permission denied" — REVOKE ALL impede acesso
-- **Resultado obtido:** ✅ passou (40 ms)
+- **Resultado obtido:** ✅ passou (82 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -371,7 +371,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Como authenticated, tentar INSERT em planlifedrb.idempotency_keys
 - **Resultado esperado:** Erro "permission denied"
-- **Resultado obtido:** ✅ passou (13 ms)
+- **Resultado obtido:** ✅ passou (11 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -383,7 +383,7 @@ Executados manualmente em 09/12/2026:
   1. Inserir idempotency_key para um usuário (como service)
   2. DELETE em auth.users
 - **Resultado esperado:** Nenhuma idempotency_key restante para o usuário excluído
-- **Resultado obtido:** ✅ passou (51 ms)
+- **Resultado obtido:** ✅ passou (30 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -393,19 +393,19 @@ Executados manualmente em 09/12/2026:
   1. Tentar INSERT com status = 'pending' (inválido)
   2. INSERT com status = 'in_progress' (válido)
 - **Resultado esperado:** Inválido: violação de CHECK; válido: aceito sem erro
-- **Resultado obtido:** ✅ passou (19 ms)
+- **Resultado obtido:** ✅ passou (14 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
 ### Estrutura (PL-016)
 
-#### DB-33 — Após PL-016 e ADR 0008: 22 tabelas em planlifedrb, todas com rowsecurity
+#### DB-33 — Após PL-016 e ADRs 0008/0009: 23 tabelas em planlifedrb, todas com rowsecurity
 
 - **Passos:**
   1. Aplicar todas as migrações
   2. Contar tabelas em planlifedrb e verificar rowsecurity
-- **Resultado esperado:** 22 tabelas; bool_and(rowsecurity) = true
-- **Resultado obtido:** ✅ passou (9 ms)
+- **Resultado esperado:** 23 tabelas; bool_and(rowsecurity) = true
+- **Resultado obtido:** ✅ passou (5 ms)
 - **Tipo de garantia:** motor PostgreSQL (SQL de produção)
 - **Nota:** **10.0**
 
@@ -416,7 +416,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. cadastrarPlanLife com e-mail novo e termos aceitos
 - **Resultado esperado:** SIGNUP_OK, cenário A, sessão ativa, perfil criado e allowed_apps com planlifedrb
-- **Resultado obtido:** ✅ passou (65 ms)
+- **Resultado obtido:** ✅ passou (202 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -425,7 +425,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. cadastrarPlanLife com e-mail novo, Supabase exigindo confirmação
 - **Resultado esperado:** SIGNUP_PENDING_CONFIRMATION, sem sessão; perfil e aceite já registrados pela trigger
-- **Resultado obtido:** ✅ passou (7 ms)
+- **Resultado obtido:** ✅ passou (10 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -446,7 +446,7 @@ Executados manualmente em 09/12/2026:
   2. signUp devolve usuário com identities = [] e sem erro
   3. Serviço deve detectar e seguir o vínculo
 - **Resultado esperado:** ECOSYSTEM_LINKED, cenário B
-- **Resultado obtido:** ✅ passou (16 ms)
+- **Resultado obtido:** ✅ passou (21 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -456,7 +456,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário existente do estoque
   2. cadastrarPlanLife com senha errada
 - **Resultado esperado:** ECOSYSTEM_PASSWORD_MISMATCH com a mensagem exata da especificação; nenhuma sessão; nenhum perfil criado
-- **Resultado obtido:** ✅ passou (8 ms)
+- **Resultado obtido:** ✅ passou (15 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -466,7 +466,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário já cadastrado no PlanLifeDRB
   2. cadastrarPlanLife de novo com a senha correta
 - **Resultado esperado:** ALREADY_ACTIVE com a mensagem exata; sessão encerrada; nenhum perfil duplicado
-- **Resultado obtido:** ✅ passou (26 ms)
+- **Resultado obtido:** ✅ passou (16 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -489,7 +489,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário cadastrado no PlanLifeDRB
   2. loginPlanLife com senha correta
 - **Resultado esperado:** LOGIN_OK e sessão mantida
-- **Resultado obtido:** ✅ passou (8 ms)
+- **Resultado obtido:** ✅ passou (16 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -499,7 +499,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário só do estoque
   2. loginPlanLife com senha correta
 - **Resultado esperado:** MODULE_NOT_ACTIVATED, signOut executado imediatamente (sem sessão), banner do ecossistema
-- **Resultado obtido:** ✅ passou (6 ms)
+- **Resultado obtido:** ✅ passou (14 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -509,7 +509,7 @@ Executados manualmente em 09/12/2026:
   1. Usuário ativo cujo perfil foi marcado ativo = false
   2. loginPlanLife
 - **Resultado esperado:** MODULE_NOT_ACTIVATED e signOut
-- **Resultado obtido:** ✅ passou (26 ms)
+- **Resultado obtido:** ✅ passou (31 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 
@@ -530,7 +530,7 @@ Executados manualmente em 09/12/2026:
 - **Passos:**
   1. Simular fetch falhando no login e no cadastro
 - **Resultado esperado:** Retorna ERROR com mensagem amigável, sem exceção e sem sessão
-- **Resultado obtido:** ✅ passou (1 ms)
+- **Resultado obtido:** ✅ passou (2 ms)
 - **Tipo de garantia:** emulação do Supabase Auth/PostgREST
 - **Nota:** **9.0**
 

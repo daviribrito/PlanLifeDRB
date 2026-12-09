@@ -37,6 +37,10 @@ export interface AppConfig {
   logLevel: string;
   /** Estado das feature flags (`chave=on|off,...`), não sensível — ADR 0005 §5. */
   featureFlags: string | undefined;
+  /** Limites por minuto (ADR 0009); 0 desliga. IP: rotas públicas. Usuário: rotas logadas. IA: chat e teste do provedor. */
+  rateLimitIpPerMin: number;
+  rateLimitUserPerMin: number;
+  rateLimitAiPerMin: number;
 }
 
 /** Lê o segredo da aplicação do ambiente ou cria um persistente ao lado do banco. */
@@ -88,6 +92,9 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     startScheduler: env.START_SCHEDULER !== 'false',
     logLevel: env.LOG_LEVEL ?? 'info',
     featureFlags: env.FEATURE_FLAGS,
+    rateLimitIpPerMin: Number(env.RATE_LIMIT_IP_PER_MIN ?? 120),
+    rateLimitUserPerMin: Number(env.RATE_LIMIT_USER_PER_MIN ?? 300),
+    rateLimitAiPerMin: Number(env.RATE_LIMIT_AI_PER_MIN ?? 10),
     ...overrides,
   };
 }

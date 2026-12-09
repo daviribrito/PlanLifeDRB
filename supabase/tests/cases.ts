@@ -23,7 +23,7 @@ export const CASOS: Caso[] = [
     grupo: 'Estrutura e permissões',
     titulo: 'Migrações aplicam do zero sem erro',
     passos: ['Subir Postgres limpo', 'Aplicar emulação do Supabase (papéis, auth.users, auth.uid/jwt)', 'Aplicar todas as migrações de supabase/migrations em ordem'],
-    esperado: 'Todas aplicadas; schemas ecossistema e planlifedrb criados com 22 tabelas no planlifedrb',
+    esperado: 'Todas aplicadas; schemas ecossistema e planlifedrb criados com 23 tabelas no planlifedrb',
     confianca: 'sql',
   },
   {
@@ -40,7 +40,7 @@ export const CASOS: Caso[] = [
     titulo: 'Toda tabela do planlifedrb tem RLS + política com as duas condições',
     passos: ['Ler pg_tables.rowsecurity de cada tabela', 'Ler pg_policies e conferir auth.uid() = user_id e allowed_apps ? planlifedrb em USING e WITH CHECK'],
     esperado:
-      '100% das tabelas com RLS ativo; tabelas normais com política para authenticated; permissoes só com política de SELECT (ADR 0008); vault_sessions e idempotency_keys sem política (REVOKE ALL — só service_role)',
+      '100% das tabelas com RLS ativo; tabelas normais com política para authenticated; permissoes só com política de SELECT (ADR 0008); vault_sessions, idempotency_keys e rate_limits sem política (REVOKE ALL — só service_role)',
     confianca: 'sql',
   },
   {
@@ -292,9 +292,9 @@ export const CASOS: Caso[] = [
   {
     id: 'DB-33',
     grupo: 'Estrutura (PL-016)',
-    titulo: 'Após PL-016 e ADR 0008: 22 tabelas em planlifedrb, todas com rowsecurity',
+    titulo: 'Após PL-016 e ADRs 0008/0009: 23 tabelas em planlifedrb, todas com rowsecurity',
     passos: ['Aplicar todas as migrações', 'Contar tabelas em planlifedrb e verificar rowsecurity'],
-    esperado: '22 tabelas; bool_and(rowsecurity) = true',
+    esperado: '23 tabelas; bool_and(rowsecurity) = true',
     confianca: 'sql',
   },
   // ---------------------------------------------------------------- authService

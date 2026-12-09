@@ -86,6 +86,9 @@ Todas ficam sob `/api`. Legenda da coluna **Acesso**:
 
 Respostas de erro têm sempre o formato `{ error: { code, message, details? } }`.
 
+Toda rota tem limite de chamadas por minuto (por conta nas rotas com login, por endereço nas públicas, e um limite
+menor para o assistente de IA). Passou do limite, a resposta é `429` com o tempo de espera.
+
 ### Sistema
 
 | Método | Caminho | Descrição | Acesso |
@@ -276,6 +279,9 @@ Nenhuma flag desliga proteções de segurança (palavra mestre, verificação em
 
 ## Segurança
 
+- **Limite de chamadas:** cada conta tem um número máximo de chamadas por minuto, e o assistente de IA um limite
+  próprio, mais baixo. As rotas públicas são limitadas por endereço, guardado só de forma irreversível. Isso
+  segura abusos e o custo de um ataque; a plataforma de hospedagem já filtra ataques de volume na borda.
 - **Contas:** login gerenciado pelo Supabase Auth, com confirmação de e-mail. A API valida a assinatura e a
   validade de cada token e confere se a conta tem acesso ao PlanLifeDRB.
 - **Isolamento entre usuários:** toda consulta é filtrada pelo usuário na API e, de novo, pelas regras de

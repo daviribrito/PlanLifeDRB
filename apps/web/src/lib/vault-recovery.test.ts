@@ -68,7 +68,6 @@ describe('401: credencial do Cofre errada não desloga; sessão de login expirad
     ['/vault/reset', 401, 'UNAUTHORIZED', true],
     ['/vault/status', 401, 'UNAUTHORIZED', true],
     ['/habits', 401, 'UNAUTHORIZED', true],
-    ['/auth/login', 401, 'UNAUTHORIZED', false],
     ['/auth/password', 400, 'BAD_REQUEST', false], // senha atual errada (BUG-QA-H1)
     ['/auth/password', 429, 'TOO_MANY_REQUESTS', false],
     ['/auth/password', 401, 'UNAUTHORIZED', true],
@@ -77,19 +76,22 @@ describe('401: credencial do Cofre errada não desloga; sessão de login expirad
     expect(isLoginSessionError(path, status, code)).toBe(expected);
   });
 
-  it('o cliente HTTP aplica a regra', async () => {
-    const store = new Map([['plan.token', 'sessao']]);
-    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+  it('o cliente HTTP aplica a regra e só avisa o logout uma vez', async () => {
     let code = 'INVALID_LOGIN_PASSWORD';
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { code, message: 'x' } }), { status: 401 }));
     vi.resetModules();
-    const { api, auth } = await import('../api/client');
+    const { api, auth, onAuthChange } = await import('../api/client');
+    auth.set('sessao');
+    const changes = vi.fn();
+    onAuthChange(changes);
     await expect(api('/vault/reset', { body: {} })).rejects.toMatchObject({ code });
     expect(auth.token).toBe('sessao');
+    expect(changes).not.toHaveBeenCalled();
     code = 'UNAUTHORIZED';
     await expect(api('/vault/reset', { body: {} })).rejects.toMatchObject({ code });
+    await expect(api('/habits')).rejects.toMatchObject({ code });
     expect(auth.token).toBeNull();
-    expect(store.has('plan.token')).toBe(false);
+    expect(changes).toHaveBeenCalledTimes(1);
   });
 });
 

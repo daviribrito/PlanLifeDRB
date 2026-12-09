@@ -49,7 +49,8 @@ function resolveAppSecret(dbPath: string): string {
 
 export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const env = process.env;
-  const databaseUrl = overrides.databaseUrl ?? env.DATABASE_URL ?? '';
+  // POSTGRES_URL vem da integração Vercel↔Supabase e aponta para o pooler (IPv4); o host direto do Supabase é só IPv6.
+  const databaseUrl = overrides.databaseUrl ?? env.POSTGRES_URL ?? env.DATABASE_URL ?? '';
   // Em produção serverless o banco SQLite não persiste: usa :memory: para evitar
   // erros de escrita no sistema de arquivos somente-leitura da Vercel.
   const dbPath = overrides.dbPath ?? env.DB_PATH ?? (databaseUrl ? ':memory:' : resolve(PROJECT_ROOT, 'data', 'planlife.db'));

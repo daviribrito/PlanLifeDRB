@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 import { type AppConfig, loadConfig, PROJECT_ROOT } from './config.js';
 import { type AppContext, type Clock, type FetchFn, systemClock } from './context.js';
 import { PGliteDatabase } from './db/pglite.js';
-import { PgDatabase } from './db/pg.js';
+import { PgDatabase, pgConfigFromUrl } from './db/pg.js';
 import type { Database as AsyncDatabase } from './db/types.js';
 import { ambienteFromChannel, type BuildInfo, loadBuildInfo } from './lib/build-info.js';
 import { AppError, validationError } from './lib/errors.js';
@@ -49,7 +49,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   if (opts.adb) {
     adb = opts.adb;
   } else if (config.databaseUrl) {
-    adb = new PgDatabase({ connectionString: config.databaseUrl });
+    adb = new PgDatabase(pgConfigFromUrl(config.databaseUrl));
   } else {
     adb = new PGliteDatabase();
   }

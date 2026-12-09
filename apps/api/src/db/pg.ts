@@ -15,6 +15,17 @@ pg.types.setTypeParser(PG_OID.numeric, (val: string) => parseFloat(val));
 type PoolClient = pg.PoolClient;
 
 /**
+ * Config do pool a partir da URL. O Supabase assina o certificado com CA própria: com `sslmode` na URL
+ * o pg exige verificação completa e falha, e o valor da URL sobrescreve `ssl`. Por isso remove o parâmetro.
+ */
+export function pgConfigFromUrl(url: string): pg.PoolConfig {
+  const u = new URL(url);
+  const local = ['localhost', '127.0.0.1', '::1'].includes(u.hostname);
+  for (const p of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'supa', 'pgbouncer']) u.searchParams.delete(p);
+  return { connectionString: u.toString(), ssl: local ? false : { rejectUnauthorized: false } };
+}
+
+/**
  * Implementação de Database para produção usando pg.Pool.
  * Pool lazy (nenhuma conexão criada no import).
  */
@@ -26,7 +37,7 @@ export class PgDatabase implements Database {
     this.pool = new pg.Pool({
       max: 3,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 3_000,
+      connectionTimeoutMillis: 10_000,
       ...config,
     });
   }

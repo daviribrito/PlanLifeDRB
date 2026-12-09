@@ -24,6 +24,18 @@ Ideia/pedido ──► CTO (tarefa + critérios + responsável)
            Backlog: tarefa movida para "Feito"
 ```
 
+## Branches: `dev` → `main`
+
+| Branch | Para quê | O que acontece no push |
+|---|---|---|
+| `dev` | Padrão do dia a dia: todo commit e push vai para cá | CI (`.github/workflows/ci.yml`) + deploy de **preview** da Vercel, usado para homologar |
+| `main` | Produção | CI + deploy de **produção** em https://plan-life-drb.vercel.app/ |
+
+1. Implementar e commitar em `dev` e dar push (`git push`, upstream já é `origin/dev`).
+2. Esperar o CI ficar verde e homologar no deploy de preview da branch `dev` na Vercel.
+3. Homologado: levar para produção com um pull request `dev` → `main` (o CI roda de novo no PR) ou com `git switch main`, `git merge --ff-only dev`, `git push` e `git switch dev`.
+4. Nunca commitar direto em `main`; correções urgentes também passam por `dev`.
+
 ## Como chamar os agentes
 
 **Claude Code (extensão do VSCode ou terminal)** — os agentes ficam em `.claude/agents/`:

@@ -15,8 +15,9 @@ Sistema pessoal: Início, Rotina/Agenda, Hábitos, Finanças, Cofre de Senhas (s
 ## Ambiente
 - Node é **portátil** em `.tools/node` (não há Node instalado no sistema). Em todo shell: `$env:PATH = "$PWD\.tools\node;$env:PATH"`. O terminal integrado do VSCode já faz isso (`.vscode/settings.json`).
 - Subir tudo: `.\dev.ps1` → API em http://127.0.0.1:3333, front em http://localhost:5173.
-- Repositório GitHub: https://github.com/daviribrites/PlanLifeDRB (branch `main`, público).
-- Vercel (front): https://plan-life-drb.vercel.app/ — deploy automático a cada push em `main`. PL-035 concluído em 2026-12-08.
+- Repositório GitHub: https://github.com/daviribrites/PlanLifeDRB (público). Branches: `dev` (padrão de trabalho, homologação) e `main` (produção).
+- Vercel (front): https://plan-life-drb.vercel.app/ — deploy de produção a cada push em `main`; push em `dev` gera deploy de preview para homologar. PL-035 concluído em 2026-12-08.
+- CI: `.github/workflows/ci.yml` roda testes, typecheck e build em push para `dev`/`main` e em PR para `main`.
 
 ## Comandos
 - `npm test` — testes da API · `npm run typecheck`
@@ -24,6 +25,7 @@ Sistema pessoal: Início, Rotina/Agenda, Hábitos, Finanças, Cofre de Senhas (s
 - `npm run build:web`
 
 ## Regras
+- Commits e pushes vão para `dev`, nunca direto para `main`. Só vai para `main` depois do CI verde e da homologação no preview de `dev` (fluxo em `docs/time/README.md`).
 - Backend primeiro, frontend depois.
 - Toda rota nova: validação Zod + teste.
 - Cofre: nunca logar segredos, nunca enviá-los para a IA.

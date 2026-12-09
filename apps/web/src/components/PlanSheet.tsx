@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { useAction, useApi } from '../api/hooks';
 import type { Occurrence, PlanDetail } from '../api/types';
-import { diffDays, relativeDay, shortDate, WEEKDAYS_SHORT, weekdayOf } from '../lib/format';
+import { diffDays, relativeDay, shortDate } from '../lib/format';
 import { planProgressText, planSessionGroups } from '../lib/routine-calc';
 import { Bar, Check, Sheet, Skeleton } from './ui';
 
@@ -178,7 +178,7 @@ function SessionRow({ s, today, late }: { s: Occurrence; today: string; late?: b
       <span className="grow">
         <span className="title">{s.title}</span>
         <span className="meta">
-          {near ? relativeDay(s.date, today) : `${WEEKDAYS_SHORT[weekdayOf(s.date)]}, ${shortDate(s.date)}`}
+          {near ? relativeDay(s.date, today) : shortDate(s.date)}
           {s.startTime && ` · ${s.startTime}${s.endTime ? `–${s.endTime}` : ''}`}
         </span>
       </span>

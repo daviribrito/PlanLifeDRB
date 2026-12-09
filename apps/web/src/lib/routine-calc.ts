@@ -232,3 +232,31 @@ export function gridNeighbor(starts: number[][], day: number, idx: number, key: 
   }
   return null;
 }
+
+// ------------------------------------------------------------------ plano de estudos
+
+export interface PlanSessionLike {
+  date: string;
+  startTime: string | null;
+  completed: boolean;
+}
+
+/**
+ * Sessões de um plano separadas para a folha do plano: atrasadas (antes de hoje e não feitas, mais antiga primeiro),
+ * próximas (hoje em diante e não feitas) e feitas (mais recente primeiro).
+ */
+export function planSessionGroups<T extends PlanSessionLike>(sessions: T[], today: string) {
+  const byTime = (a: T, b: T) => a.date.localeCompare(b.date) || (a.startTime ?? '').localeCompare(b.startTime ?? '');
+  const sorted = [...sessions].sort(byTime);
+  return {
+    late: sorted.filter((s) => !s.completed && s.date < today),
+    upcoming: sorted.filter((s) => !s.completed && s.date >= today),
+    done: sorted.filter((s) => s.completed).reverse(),
+  };
+}
+
+/** Texto do andamento: "3 de 40 sessões · 8%". */
+export function planProgressText(done: number, total: number): string {
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  return `${done} de ${total} ${total === 1 ? 'sessão' : 'sessões'} · ${pct}%`;
+}

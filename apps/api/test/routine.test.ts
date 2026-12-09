@@ -215,6 +215,49 @@ describe('rotina: planos de estudo', () => {
     expect((await t.req({ method: 'GET', url: '/api/routine/events' })).json()).toHaveLength(0);
   });
 
+  it('edita nome e descrição do plano; sessões com o nome antigo acompanham', async () => {
+    t = await createTestApp();
+    const { plan: created } = (
+      await t.req({ method: 'POST', url: '/api/routine/plans/study', payload: { ...plan, topics: [], duration: { value: 2, unit: 'weeks' } } })
+    ).json();
+    const res = await t.req({ method: 'PATCH', url: `/api/routine/plans/${created.id}`, payload: { title: 'Programação Web', description: 'Front e back' } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ title: 'Programação Web', description: 'Front e back' });
+    const events = (await t.req({ method: 'GET', url: '/api/routine/events' })).json();
+    expect(events[0].title).toBe('Programação Web');
+    expect(res.json().stats.totalSessions).toBe(created.stats.totalSessions);
+
+    // descrição vazia ou null limpa; só a descrição não mexe no nome
+    const cleared = await t.req({ method: 'PATCH', url: `/api/routine/plans/${created.id}`, payload: { description: '' } });
+    expect(cleared.json()).toMatchObject({ title: 'Programação Web', description: null });
+  });
+
+  it('PATCH do plano: validação, plano de outro usuário e inexistente', async () => {
+    t = await createTestApp();
+    const { plan: created } = (await t.req({ method: 'POST', url: '/api/routine/plans/study', payload: plan })).json();
+    const url = `/api/routine/plans/${created.id}`;
+    for (const payload of [{}, { title: '   ' }, { title: 'x'.repeat(201) }, { title: 'ok', foo: 1 }, { description: 3 }]) {
+      expect((await t.req({ method: 'PATCH', url, payload })).statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    const other = await t.createOtherUser({ email: 'outro@exemplo.com', name: 'Outro' });
+    expect((await t.req({ method: 'PATCH', url, payload: { title: 'invadido' }, token: other.token })).statusCode).toBe(404);
+    expect((await t.req({ method: 'PATCH', url: '/api/routine/plans/00000000-0000-4000-8000-000000000000', payload: { title: 'x' } })).statusCode).toBe(404);
+    expect((await t.req({ method: 'GET', url })).json().title).toBe(plan.title);
+  });
+
+  it('Início mostra o plano que ainda vai começar, com status, além do que está em andamento', async () => {
+    t = await createTestApp();
+    await t.req({ method: 'POST', url: '/api/routine/plans/study', payload: { ...plan, title: 'Futuro', startDate: '2026-12-10' } });
+    await t.req({ method: 'POST', url: '/api/routine/plans/study', payload: { ...plan, title: 'Agora' } });
+    const plans = (await t.req({ method: 'GET', url: '/api/dashboard' })).json().plans;
+    expect(plans.map((p: { title: string; status: string }) => [p.title, p.status])).toEqual([
+      ['Agora', 'active'],
+      ['Futuro', 'upcoming'],
+    ]);
+    expect(plans[1]).toMatchObject({ startDate: '2026-12-10', completedSessions: 0 });
+    expect(plans[1].totalSessions).toBeGreaterThan(0);
+  });
+
   it('plano sem tópicos vira um evento recorrente', async () => {
     t = await createTestApp();
     const res = await t.req({

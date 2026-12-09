@@ -52,6 +52,7 @@ const HOME = W('pages/Home.tsx');
 const ROUTINE = W('pages/Routine.tsx');
 const EVENT = W('components/EventSheet.tsx');
 const STUDY = W('components/StudyPlanSheet.tsx');
+const PLAN = W('components/PlanSheet.tsx');
 const HABITS = W('pages/Habits.tsx');
 const FINANCE = W('pages/Finance.tsx');
 const VAULT = W('pages/Vault.tsx');
@@ -113,6 +114,7 @@ export const SCREENS: DocScreen[] = [
       { id: 'habitos', label: 'Hábitos de hoje', kind: 'list', what: 'Marca/desmarca o check-in do dia.', api: { method: 'PUT', path: '/api/habits/:id/checkins/:date' }, code: [tela(HOME, 'const checkHabit = useAction', 3), rota('habits/habits.routes.ts', "app.put('/:id/checkins/:date'", 4), servico('habits/habits.service.ts', 'async checkin(')] },
       { id: 'kpis', label: 'KPIs da semana', kind: 'kpi', what: 'Agenda, ritmo de hábitos e saldo comparados com a semana/mês anterior.', api: { method: 'GET', path: '/api/routine/range' }, code: [tela(HOME, 'const perDay = range.data', 12), rota('routine/routine.routes.ts', "app.get('/range'", 2), servico('routine/routine.service.ts', 'async range(')] },
       { id: 'saldo', label: 'Saldo mensal', kind: 'chart', what: 'Entradas e saídas dos últimos 12 meses.', api: { method: 'GET', path: '/api/finance/reports/cashflow' }, code: [tela(HOME, "'/finance/reports/cashflow?months=12'", 2), rota('finance/finance.routes.ts', "app.get('/reports/cashflow'", 2), servico('finance/finance.service.ts', 'async cashflow(')] },
+      { id: 'planos', label: 'Planos de estudo', kind: 'list', what: 'Planos em andamento e os que ainda vão começar, com sessões feitas e a próxima.', api: { method: 'GET', path: '/api/dashboard' }, code: [tela(HOME, 'Planos de estudo', 30), servico('dashboard/dashboard.service.ts', 'const active = activePlans', 12)] },
       { id: 'gastos', label: 'Gastos por categoria', kind: 'chart', what: 'Donut com as categorias que mais gastaram no mês.', api: { method: 'GET', path: '/api/finance/reports/month' }, code: [tela(HOME, "'/finance/reports/month'", 2), rota('finance/finance.routes.ts', "app.get('/reports/month'", 2), servico('finance/finance.service.ts', 'async monthReport(')] },
       { id: 'layout', label: 'Personalizar layout', kind: 'card', what: 'Arrastar, redimensionar e ocultar widgets; salva no perfil.', api: { method: 'PATCH', path: '/api/auth/me' }, code: [tela(W('components/HomeGrid.tsx'), 'export function HomeGrid', 24), apoio(W('lib/useHomeLayout.ts'), "api<User>('/auth/me', { method: 'PATCH'", 4), rota('auth/auth.routes.ts', "app.patch('/me'", 3), servico('auth/auth.service.ts', 'async updateProfile(')] },
     ],
@@ -130,7 +132,7 @@ export const SCREENS: DocScreen[] = [
       { id: 'semana', label: 'Faixa da semana', kind: 'nav', what: 'Dias da semana para navegar; destaca hoje.', api: { method: 'GET', path: '/api/routine/week' }, code: [tela(ROUTINE, 'function WeekStrip(', 28), rota('routine/routine.routes.ts', "app.get('/week'", 2), servico('routine/routine.service.ts', 'async week(')] },
       { id: 'grade', label: 'Grade de horários', kind: 'card', what: 'Blocos por horário; clique duplo cria evento no horário.', code: [tela(ROUTINE, 'function TimeGrid(', 30)] },
       { id: 'mes', label: 'Mês', kind: 'card', what: 'Calendário mensal com as ocorrências.', api: { method: 'GET', path: '/api/routine/range' }, code: [tela(ROUTINE, 'function MonthGrid(', 24), servico('routine/routine.service.ts', 'async range(')] },
-      { id: 'planos', label: 'Planos de estudo', kind: 'list', what: 'Planos ativos; excluir remove as sessões futuras.', api: { method: 'GET', path: '/api/routine/plans' }, code: [tela(ROUTINE, 'function PlansSection(', 24), rota('routine/routine.routes.ts', "app.get('/plans'", 2), servico('routine/routine.service.ts', 'async listPlans('), servico('routine/routine.service.ts', 'async deletePlan(')] },
+      { id: 'planos', label: 'Planos de estudo', kind: 'list', what: 'Planos com andamento; tocar abre a folha do plano; excluir remove as sessões.', api: { method: 'GET', path: '/api/routine/plans' }, code: [tela(ROUTINE, 'function PlansSection(', 24), tela(ROUTINE, 'className="grow plan-open"', 3), rota('routine/routine.routes.ts', "app.get('/plans'", 2), servico('routine/routine.service.ts', 'async listPlans('), servico('routine/routine.service.ts', 'async deletePlan(')] },
     ],
   },
   {
@@ -177,6 +179,19 @@ export const SCREENS: DocScreen[] = [
     ],
   },
   {
+    id: 'plano-detalhe',
+    title: 'Plano (andamento e sessões)',
+    route: '/rotina → tocar no plano',
+    frame: 'sheet',
+    summary: 'Andamento do plano, sessões atrasadas, próximas e feitas para marcar, e edição de nome e descrição.',
+    fields: [
+      { id: 'andamento', label: 'Andamento', kind: 'kpi', what: 'Sessões feitas, total e porcentagem.', api: { method: 'GET', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'const q = useApi<PlanDetail>', 3), rota('routine/routine.routes.ts', "app.get('/plans/:id'", 4), servico('routine/routine.service.ts', 'async planSessions(', 5), apoio(W('lib/routine-calc.ts'), 'export function planProgressText', 4)] },
+      { id: 'sessoes', label: 'Sessões', kind: 'list', what: 'Atrasadas, próximas (8 por vez) e feitas, separadas por data.', code: [tela(PLAN, 'function Sessions(', 16), apoio(W('lib/routine-calc.ts'), 'export function planSessionGroups', 10)] },
+      { id: 'marcar', label: 'Marcar sessão como feita', kind: 'toggle', what: 'Mesma conclusão da agenda; atualiza o andamento do plano e do Início.', api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' }, code: [tela(PLAN, 'const toggle = useAction', 3), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')] },
+      { id: 'editar', label: 'Editar nome e descrição', kind: 'input', what: 'Sessões com o nome antigo do plano passam a usar o novo.', api: { method: 'PATCH', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'function PlanEditForm(', 8), rota('routine/routine.routes.ts', "app.patch('/plans/:id'", 1), servico('routine/routine.service.ts', 'async updatePlan(', 14)] },
+      { id: 'excluir', label: 'Excluir plano', kind: 'button', what: 'Pede confirmação e remove o plano com as sessões.', api: { method: 'DELETE', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'Excluir plano', 2), rota('routine/routine.routes.ts', "app.delete('/plans/:id'", 4), servico('routine/routine.service.ts', 'async deletePlan(')] },
+    ],
+  },  {
     id: 'habitos',
     title: 'Hábitos',
     route: '/habitos',

@@ -125,6 +125,7 @@ próprias para isso.
 | GET | `/routine/conflicts` | Compromissos que colidem com um horário. | Login |
 | GET | `/routine/plans` | Lista planos com progresso. | Login |
 | GET | `/routine/plans/:id` | Plano com suas sessões. | Login |
+| PATCH | `/routine/plans/:id` | Altera nome e descrição do plano (sessões com o nome antigo acompanham). | Login |
 | DELETE | `/routine/plans/:id` | Exclui o plano e suas sessões. | Login |
 | POST | `/routine/plans/study/preview` | Simula um plano de estudos (sessões e conflitos) sem gravar. | Login |
 | POST | `/routine/plans/study` | Cria o plano de estudos na agenda. | Login · Chave única |

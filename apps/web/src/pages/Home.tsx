@@ -375,13 +375,13 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
         <div className="card-head">
           <h3>
             <span className="module" style={{ color: 'var(--c-recurring)' }}>
-              <CalendarRange size={14} /> Planos ativos
+              <CalendarRange size={14} /> Planos de estudo
             </span>
           </h3>
         </div>
         {d.plans.length === 0 ? (
           <p className="secondary callout">
-            Nenhum plano em andamento. Diga ao assistente algo como <em>“quero estudar programação por 3 meses”</em>.
+            Nenhum plano em andamento ou a começar. Crie em Rotina ou diga ao assistente algo como <em>“quero estudar programação por 3 meses”</em>.
           </p>
         ) : (
           <ul className="plan-list">
@@ -389,10 +389,16 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
               <li key={p.id}>
                 <div className="spread">
                   <span className="title">{p.title}</span>
-                  <span className="num footnote secondary">{p.progress}%</span>
+                  <span className="num footnote secondary">{p.status === 'upcoming' ? 'a começar' : `${p.completedSessions}/${p.totalSessions} · ${p.progress}%`}</span>
                 </div>
                 <Bar value={p.progress} color="var(--c-recurring-ring)" />
-                <span className="meta">{p.nextSession ? `Próxima: ${relativeDay(p.nextSession.date, today)} · ${p.nextSession.title}` : `Até ${shortDate(p.endDate)}`}</span>
+                <span className="meta">
+                  {p.status === 'upcoming'
+                    ? `Começa ${relativeDay(p.startDate, today) === 'Amanhã' ? 'amanhã' : `em ${shortDate(p.startDate)}`}`
+                    : p.nextSession
+                      ? `Próxima: ${relativeDay(p.nextSession.date, today)} · ${p.nextSession.title}`
+                      : `Até ${shortDate(p.endDate)}`}
+                </span>
               </li>
             ))}
           </ul>

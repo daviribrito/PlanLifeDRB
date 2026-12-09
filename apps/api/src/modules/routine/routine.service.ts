@@ -34,6 +34,15 @@ export const createEventSchema = z.object({
   important: eventFields.important.default(false),
 });
 export const updateEventSchema = z.object(eventFields).partial();
+
+/** Edição de um plano: nome e descrição (as sessões se editam na agenda). */
+export const updatePlanSchema = z
+  .object({
+    title: z.string().trim().min(1, 'Dê um nome ao plano').max(200).optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+  })
+  .strict()
+  .refine((o) => o.title !== undefined || o.description !== undefined, 'Nada para alterar');
 export type CreateEventInput = z.input<typeof createEventSchema>;
 
 export const scopeSchema = z.object({
@@ -521,7 +530,23 @@ export class RoutineService {
 
   async planSessions(userId: string, id: string): Promise<Occurrence[]> {
     const plan = await this.getPlan(userId, id);
-    return this.range(userId, { from: plan.startDate, to: plan.endDate }, { planId: id });
+    // mesmo teto das estatísticas: plano com mais de 366 dias daria 400 no range
+    return this.range(userId, { from: plan.startDate, to: clampRangeEnd(plan.startDate, plan.endDate) }, { planId: id });
+  }
+
+  /** Renomeia ou troca a descrição do plano. Sessões com o nome antigo do plano acompanham o novo nome. */
+  async updatePlan(userId: string, id: string, input: unknown): Promise<Plan> {
+    const patch = parse(updatePlanSchema, input ?? {});
+    const current = await this.getPlan(userId, id);
+    const title = patch.title ?? current.title;
+    const description = patch.description !== undefined ? patch.description || null : current.description;
+    await this.ctx.adb.asService(async (db) => {
+      await db.run('UPDATE planlifedrb.plans SET title = $1, description = $2 WHERE id = $3 AND user_id = $4', [title, description, id, userId]);
+      if (title !== current.title) {
+        await db.run('UPDATE planlifedrb.events SET title = $1, updated_at = $2 WHERE plan_id = $3 AND user_id = $4 AND title = $5', [title, nowIso(this.ctx), id, userId, current.title]);
+      }
+    });
+    return this.getPlan(userId, id);
   }
 
   async deletePlan(userId: string, id: string): Promise<void> {

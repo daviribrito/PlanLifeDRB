@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  planProgressText,
+  planSessionGroups,
   HOUR,
   gridNeighbor,
   layoutDay,
@@ -201,5 +203,26 @@ describe('pílula ao vivo: BUG-QA-M1 e relógio alinhado ao minuto (etapa 3)', (
     expect(msToNextMinute(new Date(2026, 11, 4, 10, 0, 0, 0))).toBe(60_020);
     expect(msToNextMinute(new Date(2026, 11, 4, 10, 0, 30, 0))).toBe(30_020);
     expect(msToNextMinute(new Date(Number.NaN))).toBe(60_020);
+  });
+});
+
+describe('planSessionGroups', () => {
+  const s = (date: string, completed = false, startTime: string | null = '19:00') => ({ date, completed, startTime });
+  it('separa atrasadas, próximas e feitas na ordem certa', () => {
+    const g = planSessionGroups([s('2026-12-05'), s('2026-12-01', true), s('2026-11-28'), s('2026-12-03'), s('2026-11-30', true), s('2026-12-03', false, '07:00')], '2026-12-03');
+    expect(g.late.map((x) => x.date)).toEqual(['2026-11-28']);
+    expect(g.upcoming.map((x) => `${x.date} ${x.startTime}`)).toEqual(['2026-12-03 07:00', '2026-12-03 19:00', '2026-12-05 19:00']);
+    expect(g.done.map((x) => x.date)).toEqual(['2026-12-01', '2026-11-30']);
+  });
+  it('lista vazia', () => {
+    expect(planSessionGroups([], '2026-12-03')).toEqual({ late: [], upcoming: [], done: [] });
+  });
+});
+
+describe('planProgressText', () => {
+  it('singular, plural e total zero', () => {
+    expect(planProgressText(3, 40)).toBe('3 de 40 sessões · 8%');
+    expect(planProgressText(0, 1)).toBe('0 de 1 sessão · 0%');
+    expect(planProgressText(0, 0)).toBe('0 de 0 sessões · 0%');
   });
 });

@@ -79,7 +79,11 @@ export class DashboardService {
     const upcoming = week.filter(
       (o) => !o.completed && (o.date > now.date || (o.startTime !== null && timeToMinutes(o.startTime) >= now.minutes)),
     );
-    const active = activePlans.filter((p) => p.startDate <= now.date && p.endDate >= now.date);
+    // Em andamento e os que ainda vão começar (1ª sessão no futuro): um plano criado hoje que começa amanhã
+    // também aparece. Em andamento primeiro, depois pela data de início.
+    const active = activePlans
+      .filter((p) => p.endDate >= now.date)
+      .sort((a, b) => Number(a.startDate > now.date) - Number(b.startDate > now.date) || a.startDate.localeCompare(b.startDate));
 
     return {
       user: { name: userRow?.nome ?? '', timezone: userRow?.fuso_horario ?? 'America/Sao_Paulo' },
@@ -106,7 +110,17 @@ export class DashboardService {
         })),
       },
       weekProgress: await this.weeklyProgress(userId),
-      plans: active.map((p) => ({ id: p.id, title: p.title, endDate: p.endDate, progress: p.stats.progress, nextSession: p.stats.nextSession })),
+      plans: active.map((p) => ({
+        id: p.id,
+        title: p.title,
+        startDate: p.startDate,
+        endDate: p.endDate,
+        status: p.startDate > now.date ? ('upcoming' as const) : ('active' as const),
+        progress: p.stats.progress,
+        completedSessions: p.stats.completedSessions,
+        totalSessions: p.stats.totalSessions,
+        nextSession: p.stats.nextSession,
+      })),
       finance: {
         totalBalanceCents: finance.totalBalanceCents,
         month: { month: finance.month.month, incomeCents: finance.month.incomeCents, expenseCents: finance.month.expenseCents, netCents: finance.month.netCents, savingsRate: finance.month.savingsRate },

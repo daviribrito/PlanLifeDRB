@@ -76,6 +76,11 @@ export interface Plan {
   stats: { totalSessions: number; completedSessions: number; progress: number; nextSession: Occurrence | null };
 }
 
+/** `GET /routine/plans/:id`: o plano com todas as sessões. */
+export interface PlanDetail extends Plan {
+  sessions: Occurrence[];
+}
+
 export interface StudyPreview {
   startDate: string;
   endDate: string;
@@ -302,7 +307,18 @@ export interface Dashboard {
   };
   habits: { done: number; total: number; items: { id: string; name: string; icon: string | null; color: string | null; done: boolean; scheduled: boolean; streak: number; streakUnit: string }[] };
   weekProgress: WeekProgress;
-  plans: { id: string; title: string; endDate: string; progress: number; nextSession: Occurrence | null }[];
+  plans: {
+    id: string;
+    title: string;
+    startDate: string;
+    endDate: string;
+    /** `upcoming`: a 1ª sessão ainda não chegou. */
+    status: 'active' | 'upcoming';
+    progress: number;
+    completedSessions: number;
+    totalSessions: number;
+    nextSession: Occurrence | null;
+  }[];
   finance: {
     totalBalanceCents: number;
     month: { month: string; incomeCents: number; expenseCents: number; netCents: number; savingsRate: number | null };

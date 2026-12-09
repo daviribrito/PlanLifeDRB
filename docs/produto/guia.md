@@ -115,7 +115,8 @@ Cartões:
 - **Meta da semana**: três anéis — Total, Hábitos e Agenda recorrente — e a porcentagem de cada item
   (veja [como a porcentagem é calculada](#como-funciona-a-meta-semanal-em-porcentagem)).
 - **Finanças**: saldo total, entradas e saídas do mês, reserva de emergência e metas.
-- **Planos ativos** e **Cofre de senhas**: progresso dos planos e situação das suas senhas.
+- **Planos de estudo** e **Cofre de senhas**: andamento dos planos (inclusive os que ainda vão começar) e situação
+  das suas senhas.
 - Uma faixa de alerta aparece no topo quando há senha vencida ou orçamento estourado; toque em **Resolver**.
 
 **Como fazer**
@@ -198,7 +199,12 @@ Rotina ou no Início).
 4. Confirme. As sessões entram na agenda, com revisões periódicas, e o plano aparece em **Planos de estudo**, abaixo
    da grade, com o progresso.
 
-Excluir um plano (lixeira ao lado dele) pede confirmação, porque remove também todas as sessões dele da agenda.
+**Acompanhar um plano:** toque no plano para abrir o andamento. Lá você vê as sessões atrasadas, as próximas e as
+feitas, e marca cada sessão como feita (é a mesma marcação da agenda, então o progresso aparece nos dois lugares e no
+Início). Em **Editar** você troca o nome e a descrição; as sessões com o nome antigo passam a usar o novo.
+
+Excluir um plano (lixeira ao lado dele, ou **Excluir plano** dentro dele) pede confirmação, porque remove também todas
+as sessões dele da agenda.
 
 <!-- anim: sessões de um plano de estudos "caindo" na grade da semana -->
 

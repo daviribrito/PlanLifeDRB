@@ -48,6 +48,7 @@ export async function routineRoutes(app: FastifyInstance, { services }: { servic
     const [plan, sessions] = await Promise.all([r.getPlan(req.user.id, id), r.planSessions(req.user.id, id)]);
     return { ...plan, sessions };
   });
+  app.patch('/plans/:id', async (req) => r.updatePlan(req.user.id, (req.params as P).id, req.body));
   app.delete('/plans/:id', async (req, reply) => {
     await r.deletePlan(req.user.id, (req.params as P).id);
     return reply.code(204).send();

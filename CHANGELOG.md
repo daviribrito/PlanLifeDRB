@@ -16,6 +16,9 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Planos de estudo: acompanhar e editar** (aguardando QA; MINOR, rota nova `PATCH /api/routine/plans/:id`). Tocar no
+  plano em Rotina abre o andamento com as sessões atrasadas, próximas e feitas para marcar como feitas, e a edição de
+  nome e descrição (as sessões com o nome antigo acompanham).
 - **Página `/docfilescode`: código por tela** (ADR 0008; aguardando QA; MINOR, rotas novas `GET /api/devdocs/screens`,
   `/screens/:id` e `/file`). Tela por tela e campo por campo, mostra o arquivo de cada parte, a rota da API e o serviço,
   com desenho animado da tela e o código atual lido do repositório. Só abre com a permissão `docs_codigo` (tabela nova
@@ -124,6 +127,9 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Início não mostrava plano que ainda vai começar** (aguardando QA; PATCH). O card só listava planos com a data de
+  hoje dentro do período; um plano criado hoje com a 1ª sessão amanhã sumia. Agora aparece como "a começar", e os em
+  andamento mostram sessões feitas/total. O detalhe de um plano com mais de 366 dias também não dá mais erro.
 - **Hábitos: "Semana a semana" e "Horários dos check-ins" davam erro na Vercel** (aguardando QA; PATCH). O rewrite
   `/api/:path*` acrescenta `path` à query e os schemas estritos respondiam 400; a entrada serverless agora tira esse
   parâmetro (`lib/vercel-url.ts`). Sem nenhum check-in no período, "Semana a semana" mostra uma mensagem em vez da

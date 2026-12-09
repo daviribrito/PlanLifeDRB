@@ -6,6 +6,7 @@ import type { Occurrence, Plan, Week } from '../api/types';
 import { EventSheet, type EventDraft } from '../components/EventSheet';
 import { KIND_LABEL, eventColor, tile } from '../components/icons';
 import { LivePill, PageHeader } from '../components/PageHeader';
+import { PlanSheet } from '../components/PlanSheet';
 import { StudyPlanSheet } from '../components/StudyPlanSheet';
 import { Bar, Empty, Segmented, Sheet, Skeleton } from '../components/ui';
 import { WEEKDAYS_SHORT, addDays, countdown, duration, plural, shortDate, startOfWeek, weekdayOf } from '../lib/format';
@@ -212,7 +213,7 @@ export function RoutinePage() {
         />
       )}
 
-      <PlansSection plans={plans.data} error={plans.isError} onRetry={() => void plans.refetch()} onNew={() => setPlanOpen(true)} />
+      <PlansSection plans={plans.data} error={plans.isError} onRetry={() => void plans.refetch()} onNew={() => setPlanOpen(true)} today={today} />
 
       {draft && <EventSheet draft={draft} onClose={() => setDraft(null)} />}
       {planOpen && <StudyPlanSheet onClose={() => setPlanOpen(false)} defaultStart={today} />}
@@ -480,8 +481,10 @@ function MonthGrid({
 
 // --------------------------------------------------------------------- planos
 
-function PlansSection({ plans, error, onRetry, onNew }: { plans: Plan[] | undefined; error: boolean; onRetry: () => void; onNew: () => void }) {
+function PlansSection({ plans, error, onRetry, onNew, today }: { plans: Plan[] | undefined; error: boolean; onRetry: () => void; onNew: () => void; today: string }) {
   const [confirming, setConfirming] = useState<Plan | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = plans?.find((p) => p.id === openId);
   const del = useAction((id: string) => api(`/routine/plans/${id}`, { method: 'DELETE' }), { success: 'Plano excluído', onSuccess: () => setConfirming(null) });
   return (
     <>
@@ -516,7 +519,7 @@ function PlansSection({ plans, error, onRetry, onNew }: { plans: Plan[] | undefi
               <span className="icon-tile" style={tile('var(--c-recurring-ring)')}>
                 <CalendarRange size={16} />
               </span>
-              <div className="grow">
+              <button type="button" className="grow plan-open" onClick={() => setOpenId(p.id)} aria-label={`Abrir plano ${p.title}: sessões e andamento`}>
                 <div className="spread">
                   <span className="title">{p.title}</span>
                   <span className="trail num">
@@ -529,13 +532,24 @@ function PlansSection({ plans, error, onRetry, onNew }: { plans: Plan[] | undefi
                   {p.source === 'ai' && ' · criado pelo assistente'}
                   {p.stats.nextSession && ` · próxima: ${shortDate(p.stats.nextSession.date)}, ${p.stats.nextSession.title}`}
                 </span>
-              </div>
+              </button>
               <button className="icon-btn ghost sm" aria-label={`Excluir plano ${p.title}`} onClick={() => setConfirming(p)}>
                 <Trash2 size={16} />
               </button>
             </div>
           ))}
         </div>
+      )}
+      {opened && (
+        <PlanSheet
+          planId={opened.id}
+          today={today}
+          onClose={() => setOpenId(null)}
+          onDelete={() => {
+            setOpenId(null);
+            setConfirming(opened);
+          }}
+        />
       )}
       {confirming && (
         <Sheet

@@ -778,6 +778,23 @@
 
 .plan-row { align-items: flex-start; padding-top: 14px; padding-bottom: 14px; }
 .plan-row .grow { display: grid; gap: 6px; }
+/* a área do plano abre a folha com sessões e andamento */
+.plan-open { all: unset; box-sizing: border-box; cursor: pointer; border-radius: var(--r-sm); }
+.plan-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.plan-open:hover .title { color: var(--tint-text); }
+
+/* folha do plano */
+.plan-sheet { gap: var(--s-4); }
+.plan-head { display: grid; gap: var(--s-2); }
+.plan-desc { align-items: flex-start; gap: var(--s-3); }
+.plan-desc p { margin: 0; white-space: pre-line; }
+.plan-sessions .section-title { margin-top: 0; }
+.plan-sessions .list { list-style: none; margin: 0; padding: 0; }
+.plan-session { align-items: center; gap: var(--s-3); }
+.plan-session .grow { display: grid; gap: 2px; min-width: 0; }
+.plan-session.done .title { color: var(--label-3); text-decoration: line-through; }
+.plan-session.late .meta { color: var(--danger); }
+.plan-done summary { cursor: pointer; font-weight: 600; padding: var(--s-2) 0; }
 
 @media (max-width: 720px) {
   .cal { --gutter: 40px; }

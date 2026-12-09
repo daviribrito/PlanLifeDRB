@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FetchFn } from '../../../context.js';
 import { AppError } from '../../../lib/errors.js';
+import { providerFetch, readJson } from './http.js';
 import type { ChatMessage, ChatRequest, ChatResponse, LLMProvider, ToolCall } from './types.js';
 
 interface GeminiPart {
@@ -24,7 +25,7 @@ export class GeminiProvider implements LLMProvider {
   readonly id = 'gemini';
 
   constructor(
-    private readonly opts: { apiKey: string; model: string; baseUrl?: string | null },
+    private readonly opts: { apiKey: string; model: string; baseUrl?: string | null; timeoutMs?: number },
     private readonly fetchFn: FetchFn,
   ) {}
 
@@ -37,21 +38,18 @@ export class GeminiProvider implements LLMProvider {
       generationConfig: { temperature: req.temperature },
     };
     const url = `${(this.opts.baseUrl || GEMINI_BASE_URL).replace(/\/$/, '')}/models/${encodeURIComponent(this.opts.model)}:generateContent`;
-    let res: Response;
-    try {
-      res = await this.fetchFn(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': this.opts.apiKey },
-        body: JSON.stringify(body),
-      });
-    } catch (err) {
-      throw new AppError(502, 'AI_PROVIDER_UNREACHABLE', `Não foi possível contatar o Gemini: ${(err as Error).message}`);
-    }
-    const json = (await res.json().catch(() => ({}))) as {
+    const res = await providerFetch(
+      this.fetchFn,
+      url,
+      { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': this.opts.apiKey }, body: JSON.stringify(body) },
+      'o Gemini',
+      this.opts.timeoutMs,
+    );
+    const json = await readJson<{
       candidates?: { content?: GeminiContent; finishReason?: string }[];
       promptFeedback?: { blockReason?: string };
       error?: { message?: string };
-    };
+    }>(res, 'o Gemini', this.opts.timeoutMs);
     if (!res.ok) {
       throw new AppError(502, 'AI_PROVIDER_ERROR', `Gemini (${res.status}): ${json.error?.message ?? 'erro desconhecido'}`);
     }

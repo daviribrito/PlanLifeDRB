@@ -1,5 +1,6 @@
 import type { FetchFn } from '../../../context.js';
 import { AppError } from '../../../lib/errors.js';
+import { providerFetch, readJson } from './http.js';
 import type { ChatMessage, ChatRequest, ChatResponse, LLMProvider } from './types.js';
 
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1';
@@ -19,7 +20,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
   readonly id = 'openai';
 
   constructor(
-    private readonly opts: { apiKey: string | null; model: string; baseUrl?: string | null },
+    private readonly opts: { apiKey: string | null; model: string; baseUrl?: string | null; timeoutMs?: number },
     private readonly fetchFn: FetchFn,
   ) {}
 
@@ -31,23 +32,24 @@ export class OpenAICompatibleProvider implements LLMProvider {
       tools: req.tools.length ? req.tools.map((t) => ({ type: 'function', function: t })) : undefined,
     };
     const url = `${(this.opts.baseUrl || OPENAI_BASE_URL).replace(/\/$/, '')}/chat/completions`;
-    let res: Response;
-    try {
-      res = await this.fetchFn(url, {
+    const res = await providerFetch(
+      this.fetchFn,
+      url,
+      {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           ...(this.opts.apiKey ? { authorization: `Bearer ${this.opts.apiKey}` } : {}),
         },
         body: JSON.stringify(body),
-      });
-    } catch (err) {
-      throw new AppError(502, 'AI_PROVIDER_UNREACHABLE', `Não foi possível contatar o provedor: ${(err as Error).message}`);
-    }
-    const json = (await res.json().catch(() => ({}))) as {
+      },
+      'o provedor',
+      this.opts.timeoutMs,
+    );
+    const json = await readJson<{
       choices?: { message?: OAIMessage }[];
       error?: { message?: string };
-    };
+    }>(res, 'o provedor', this.opts.timeoutMs);
     if (!res.ok) throw new AppError(502, 'AI_PROVIDER_ERROR', `Provedor (${res.status}): ${json.error?.message ?? 'erro desconhecido'}`);
     const msg = json.choices?.[0]?.message;
     return {

@@ -29,13 +29,27 @@ export async function runAgent(opts: {
   userId: string;
   temperature: number;
   maxSteps?: number;
+  /**
+   * Tempo após o qual não se inicia outra chamada ao modelo. Com o limite de 25 s por chamada
+   * (providers/http.ts), a resposta sai antes do maxDuration de 60 s da função na Vercel.
+   */
+  timeBudgetMs?: number;
 }): Promise<AgentResult> {
   const maxSteps = opts.maxSteps ?? 10;
+  const deadline = Date.now() + (opts.timeBudgetMs ?? 30_000);
   const messages: ChatMessage[] = [...opts.history, { role: 'user', content: opts.userMessage }];
   const actions: AgentAction[] = [];
   const defs = opts.tools.map((t) => t.def);
 
   for (let step = 1; step <= maxSteps; step++) {
+    if (step > 1 && Date.now() >= deadline) {
+      return {
+        reply: 'Executei parte das ações, mas a resposta estava demorando demais. Confira o que foi feito abaixo e me peça para continuar.',
+        actions,
+        steps: step - 1,
+        truncated: true,
+      };
+    }
     const res = await opts.provider.chat({ system: opts.system, messages, tools: defs, temperature: opts.temperature });
     if (res.toolCalls.length === 0) {
       return { reply: res.text || 'Pronto.', actions, steps: step, truncated: false };

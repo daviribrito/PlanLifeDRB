@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.1",
   "description": "PlanLifeDRB — Rotina, Agenda, Hábitos, Finanças e Cofre de Senhas com IA",
+  "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },

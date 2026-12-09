@@ -23,6 +23,7 @@ export const auth = {
     return sessionToken;
   },
   set(token: string | null) {
+    if (sessionToken === token) return;
     sessionToken = token;
     vaultToken = null;
     listeners.forEach((l) => l());

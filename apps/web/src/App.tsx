@@ -58,7 +58,9 @@ export function App() {
     () =>
       onAuthChange(() => {
         setToken(auth.token);
-        if (!auth.token) queryClient.clear();
+        if (!auth.token) {
+          queryClient.cancelQueries().then(() => queryClient.clear());
+        }
       }),
     [],
   );

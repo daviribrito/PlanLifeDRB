@@ -11,7 +11,7 @@
  */
 
 import type { FastifyRequest } from 'fastify';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload, type KeyLike, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify, type JWTPayload, type KeyLike, type JWTVerifyGetKey } from 'jose';
 import type { AppContext } from '../context.js';
 import type { JwtClaims } from '../db/types.js';
 import { AppError, forbidden, unauthorized } from './errors.js';
@@ -73,7 +73,8 @@ export function requireAuth(ctx: AppContext, opts?: RequireAuthOptions) {
       const { supabaseUrl, supabaseJwtSecret } = ctx.config;
       let payload: JWTPayload;
 
-      if (supabaseJwtSecret) {
+      // A integração Vercel↔Supabase define SUPABASE_JWT_SECRET mesmo com chaves assimétricas: decide pelo alg do token.
+      if (supabaseJwtSecret && decodeProtectedHeader(token).alg === 'HS256') {
         // HS256 — usado em testes ou instâncias legadas
         const { createSecretKey } = await import('node:crypto');
         const key = createSecretKey(Buffer.from(supabaseJwtSecret, 'utf-8'));

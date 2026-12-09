@@ -329,7 +329,7 @@ export class RoutineService {
   }
 
   async day(userId: string, dateInput?: string) {
-    const d = dateInput ?? userNow(this.ctx, userId).date;
+    const d = dateInput ?? (await userNow(this.ctx, userId)).date;
     parse(date, d);
     const occurrences = await this.range(userId, { from: d, to: d });
     const actionable = occurrences.filter((o) => o.kind !== 'event');
@@ -349,7 +349,7 @@ export class RoutineService {
   }
 
   async week(userId: string, dateInput?: string) {
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     const ref = dateInput ?? today;
     parse(date, ref);
     const weekStart = startOfWeek(ref);
@@ -405,7 +405,7 @@ export class RoutineService {
     const data = parse(studyPlanSchema, input);
     let result: StudyPlanResult;
     try {
-      result = buildStudyPlan(data, userNow(this.ctx, userId).date);
+      result = buildStudyPlan(data, (await userNow(this.ctx, userId)).date);
     } catch (err) {
       throw badRequest((err as Error).message);
     }
@@ -507,7 +507,7 @@ export class RoutineService {
       db.all<PlanRow>('SELECT * FROM planlifedrb.plans WHERE user_id = $1 ORDER BY start_date DESC', [userId]),
     );
     if (rows.length === 0) return [];
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     return Promise.all(rows.map((r) => this.toPlan(userId, r, today)));
   }
 
@@ -516,7 +516,7 @@ export class RoutineService {
       db.get<PlanRow>('SELECT * FROM planlifedrb.plans WHERE id = $1 AND user_id = $2', [id, userId]),
     );
     if (!row) throw notFound('Plano');
-    return this.toPlan(userId, row, userNow(this.ctx, userId).date);
+    return this.toPlan(userId, row, (await userNow(this.ctx, userId)).date);
   }
 
   async planSessions(userId: string, id: string): Promise<Occurrence[]> {

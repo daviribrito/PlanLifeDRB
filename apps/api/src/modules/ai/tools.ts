@@ -301,7 +301,7 @@ export function buildTools(s: Services): AiTool[] {
         parameters: obj({ habitId: str('ID do hábito'), date: str(DATE), minutes: int('Minutos dedicados') }, ['habitId']),
       },
       run: async (userId, a) => {
-        const date = typeof a.date === 'string' ? a.date : userNow(s.ctx, userId).date;
+        const date = typeof a.date === 'string' ? a.date : (await userNow(s.ctx, userId)).date;
         const h = await s.habits.checkin(userId, String(a.habitId), date, { value: a.minutes });
         return { habitId: h.id, date, streak: h.stats.currentStreak };
       },
@@ -333,7 +333,7 @@ export function buildTools(s: Services): AiTool[] {
         ),
       },
       run: async (userId, a) => {
-        const tx = await s.finance.createTransaction(userId, { ...a, amount: undefined, amountCents: reaisToCents(a.amount), date: a.date ?? userNow(s.ctx, userId).date });
+        const tx = await s.finance.createTransaction(userId, { ...a, amount: undefined, amountCents: reaisToCents(a.amount), date: a.date ?? (await userNow(s.ctx, userId)).date });
         return { transactionId: tx.id, type: tx.type, amount: centsToReais(tx.amountCents), category: tx.category, date: tx.date };
       },
     },
@@ -429,7 +429,7 @@ export const WEEKDAY_NAMES = ['domingo', 'segunda-feira', 'terça-feira', 'quart
 
 export async function buildSystemPrompt(s: Services, userId: string): Promise<string> {
   const user = await s.auth.getUser(userId);
-  const now = userNow(s.ctx, userId);
+  const now = await userNow(s.ctx, userId);
   return `Você é o assistente pessoal do PlanLifeDRB, um sistema de rotina, agenda, hábitos e finanças de ${user.name}.
 Agora: ${WEEKDAY_NAMES[now.weekday]}, ${now.date} às ${now.time} (fuso ${user.timezone}). Amanhã é ${addDays(now.date, 1)}.
 

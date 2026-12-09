@@ -236,7 +236,7 @@ export class FinanceService {
   async createGoal(userId: string, input: unknown) {
     const d = parse(createGoalSchema, input);
     const id = randomUUID();
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     await this.ctx.adb.asService((db) =>
       db.run(
         `INSERT INTO planlifedrb.goals (id, user_id, name, kind, target_cents, deadline, description, archived, created_at)
@@ -255,12 +255,12 @@ export class FinanceService {
         [userId],
       ),
     );
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     return Promise.all(rows.map((r) => this.toGoal(r, today)));
   }
 
   async getGoal(userId: string, id: string) {
-    return this.toGoal(await this.goalRow(userId, id), userNow(this.ctx, userId).date);
+    return this.toGoal(await this.goalRow(userId, id), (await userNow(this.ctx, userId)).date);
   }
 
   async updateGoal(userId: string, id: string, input: unknown) {
@@ -292,7 +292,7 @@ export class FinanceService {
     const d = parse(contributionSchema, input);
     const goal = await this.getGoal(userId, goalId);
     if (d.amountCents < 0 && goal.progress.savedCents + d.amountCents < 0) throw badRequest('Retirada maior que o valor acumulado');
-    await this.insertContribution(userId, goalId, d.amountCents, d.date ?? userNow(this.ctx, userId).date, d.note ?? null);
+    await this.insertContribution(userId, goalId, d.amountCents, d.date ?? (await userNow(this.ctx, userId)).date, d.note ?? null);
     return this.getGoal(userId, goalId);
   }
 
@@ -352,7 +352,7 @@ export class FinanceService {
   // ------------------------------------------------------------ relatórios
 
   async monthReport(userId: string, monthInput?: string) {
-    const m = monthInput ?? monthKey(userNow(this.ctx, userId).date);
+    const m = monthInput ?? monthKey((await userNow(this.ctx, userId)).date);
     parse(month, m);
     const from = `${m}-01`;
     const to = endOfMonth(from);
@@ -413,7 +413,7 @@ export class FinanceService {
 
   async cashflow(userId: string, months = 6) {
     const n = Math.min(Math.max(months, 1), 24);
-    const current = startOfMonth(userNow(this.ctx, userId).date);
+    const current = startOfMonth((await userNow(this.ctx, userId)).date);
     const reports = await Promise.all(
       Array.from({ length: n }, (_, i) => this.monthReport(userId, monthKey(addMonths(current, i - n + 1)))),
     );
@@ -422,7 +422,7 @@ export class FinanceService {
 
   /** Média de despesas dos 3 meses completos anteriores (ou do mês atual se não houver histórico). */
   async avgMonthlyExpense(userId: string): Promise<number> {
-    const current = startOfMonth(userNow(this.ctx, userId).date);
+    const current = startOfMonth((await userNow(this.ctx, userId)).date);
     const reports = await Promise.all([1, 2, 3].map((i) => this.monthReport(userId, monthKey(addMonths(current, -i)))));
     const months = reports.map((r) => r.expenseCents).filter((v) => v > 0);
     if (months.length) return Math.round(months.reduce((a, b) => a + b, 0) / months.length);

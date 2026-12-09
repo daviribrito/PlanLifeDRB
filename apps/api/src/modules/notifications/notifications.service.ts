@@ -73,7 +73,7 @@ export class NotificationsService {
 
   /** Calcula o que deveria ser notificado agora (puro em relação ao banco de notificações). */
   async candidates(userId: string): Promise<NotificationCandidate[]> {
-    const now = userNow(this.ctx, userId);
+    const now = await userNow(this.ctx, userId);
     const tomorrow = addDays(now.date, 1);
     const out: NotificationCandidate[] = [];
 

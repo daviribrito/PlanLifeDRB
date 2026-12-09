@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import { nowIso } from '../../context.js';
-import { parseJson } from '../../db/database.js';
+import { parseJson } from '../../lib/json.js';
 import {
   DEFAULT_KDF,
   type KdfParams,
@@ -553,7 +553,7 @@ export class VaultService {
   async expiryCounts(userId: string) {
     const cfg = await this.config(userId);
     const rotation = cfg?.rotation_days ?? 90;
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     const rows = await this.ctx.adb.asService((db) =>
       db.all<{ password_changed_at: string }>('SELECT password_changed_at FROM planlifedrb.vault_entries WHERE user_id = $1', [userId]),
     );
@@ -748,7 +748,7 @@ export class VaultService {
 
   private async summaryContext(userId: string): Promise<{ rotation: number; today: string }> {
     const cfg = await this.config(userId);
-    return { rotation: cfg?.rotation_days ?? 90, today: userNow(this.ctx, userId).date };
+    return { rotation: cfg?.rotation_days ?? 90, today: (await userNow(this.ctx, userId)).date };
   }
 
   private toSummary(userId: string, row: EntryRow, data: EntryData, ctx: { rotation: number; today: string }) {

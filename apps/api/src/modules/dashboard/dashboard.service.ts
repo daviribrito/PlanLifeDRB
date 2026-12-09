@@ -25,7 +25,7 @@ export class DashboardService {
    * ex.: "Academia 2/5 = 40%". Eventos ligados a hábitos contam só no hábito para não duplicar.
    */
   async weeklyProgress(userId: string) {
-    const now = userNow(this.ctx, userId);
+    const now = await userNow(this.ctx, userId);
     const weekStart = startOfWeek(now.date);
     const weekEnd = addDays(weekStart, 6);
 
@@ -62,7 +62,7 @@ export class DashboardService {
   }
 
   async overview(userId: string) {
-    const now = userNow(this.ctx, userId);
+    const now = await userNow(this.ctx, userId);
     const userRow = await this.ctx.adb.asService((db) =>
       db.get<{ nome: string; fuso_horario: string }>('SELECT nome, fuso_horario FROM planlifedrb.perfis WHERE user_id = $1 AND ativo = true', [userId]),
     );

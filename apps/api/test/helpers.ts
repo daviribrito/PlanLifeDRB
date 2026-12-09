@@ -95,17 +95,9 @@ export async function createTestApp(
   let token = '';
   let userId = '';
 
-  const insertSqliteUser = (id: string, email: string, name: string) => {
-    built.ctx.db.run(
-      `INSERT INTO users (id, email, name, password_hash, timezone, created_at) VALUES (?,?,?,?,?,?)`,
-      [id, email, name, 'unused-test-hash', 'America/Sao_Paulo', new Date().toISOString()],
-    );
-  };
-
   if (opts.register !== false) {
     const user = await createTestUser(adb, { email: 'davi@example.com', name: 'Davi' });
     userId = user.userId;
-    insertSqliteUser(userId, 'davi@example.com', 'Davi');
     token = await signTestToken(user.claims);
   }
 
@@ -120,7 +112,6 @@ export async function createTestApp(
 
   const createOtherUser = async (otherOpts: { email: string; name: string; userId?: string }) => {
     const user = await createTestUser(adb, otherOpts);
-    insertSqliteUser(user.userId, otherOpts.email, otherOpts.name);
     const otherToken = await signTestToken(user.claims);
     return { ...user, token: otherToken };
   };

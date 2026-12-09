@@ -197,8 +197,7 @@ describe('GET /api/version e /api/health', () => {
     const adb = await createTestDatabase();
     const user = await createTestUser(adb, { email: 'a@example.com', name: 'A' });
     const token = await signTestToken(user.claims);
-    const built = await buildApp({ config: { dbPath: ':memory:', startScheduler: false, logLevel: 'silent', supabaseJwtSecret: TEST_JWT_SECRET }, logger: false, buildInfo: info, adb });
-    built.ctx.db.run('INSERT INTO users (id, email, name, password_hash, timezone, created_at) VALUES (?,?,?,?,?,?)', [user.userId, 'a@example.com', 'A', 'unused-test-hash', 'America/Sao_Paulo', new Date().toISOString()]);
+    const built = await buildApp({ config: { startScheduler: false, logLevel: 'silent', supabaseJwtSecret: TEST_JWT_SECRET }, logger: false, buildInfo: info, adb });
     try {
       const res = await built.app.inject({ method: 'GET', url: '/api/version', headers: { authorization: `Bearer ${token}` } });
       expect(res.statusCode).toBe(200);

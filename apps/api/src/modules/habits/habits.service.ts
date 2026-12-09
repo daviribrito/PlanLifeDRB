@@ -188,7 +188,7 @@ export class HabitsService {
       timesPerWeek: data.timesPerWeek ?? tpl?.timesPerWeek ?? null,
       targetMinutes: data.targetMinutes ?? tpl?.targetMinutes ?? null,
       reminderTime: data.reminderTime ?? null,
-      startDate: data.startDate ?? userNow(this.ctx, userId).date,
+      startDate: data.startDate ?? (await userNow(this.ctx, userId)).date,
     };
     if (!h.name) throw badRequest('Informe "name" ou "templateKey"');
     validateFrequency(h);
@@ -254,12 +254,12 @@ export class HabitsService {
         [userId],
       ),
     );
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     return Promise.all(rows.map((r) => this.withStatus(r, today)));
   }
 
   async get(userId: string, id: string): Promise<HabitWithStatus> {
-    return this.withStatus(await this.row(userId, id), userNow(this.ctx, userId).date);
+    return this.withStatus(await this.row(userId, id), (await userNow(this.ctx, userId)).date);
   }
 
   async update(userId: string, id: string, input: unknown): Promise<HabitWithStatus> {
@@ -302,7 +302,7 @@ export class HabitsService {
     parse(date, d);
     const data = parse(checkinSchema, input ?? {});
     const h = toHabit(await this.row(userId, id));
-    const today = userNow(this.ctx, userId).date;
+    const today = (await userNow(this.ctx, userId)).date;
     if (d > today) throw badRequest('Não é possível registrar check-in no futuro');
     if (d < h.startDate) throw badRequest('Data anterior ao início do hábito');
     await this.ctx.adb.asService(async (_db) => {
@@ -327,7 +327,7 @@ export class HabitsService {
   /** Histórico para heatmap: cada dia com programado/feito/valor. */
   async history(userId: string, id: string, fromInput?: string, toInput?: string) {
     const h = toHabit(await this.row(userId, id));
-    const to = toInput ?? userNow(this.ctx, userId).date;
+    const to = toInput ?? (await userNow(this.ctx, userId)).date;
     const from = fromInput ?? addDays(to, -89);
     parse(date, from);
     parse(date, to);
@@ -339,7 +339,7 @@ export class HabitsService {
       ),
     );
     const byDate = new Map(rows.map((r) => [r.date, r]));
-    const tz = userTimezone(this.ctx, userId);
+    const tz = await userTimezone(this.ctx, userId);
     const days = [];
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const c = byDate.get(d);
@@ -357,7 +357,7 @@ export class HabitsService {
 
   async weekly(userId: string, query: unknown) {
     const q = parse(weeklyQuerySchema, query ?? {});
-    const lastMonday = startOfWeek(q.to ?? userNow(this.ctx, userId).date);
+    const lastMonday = startOfWeek(q.to ?? (await userNow(this.ctx, userId)).date);
     const weeks = Array.from({ length: q.weeks }, (_, i) => {
       const weekStart = addDays(lastMonday, -7 * (q.weeks - 1 - i));
       return { weekStart, weekEnd: addDays(weekStart, 6) };
@@ -403,11 +403,11 @@ export class HabitsService {
 
   async checkinTimes(userId: string, query: unknown) {
     const q = parse(checkinTimesQuerySchema, query ?? {});
-    const to = q.to ?? userNow(this.ctx, userId).date;
+    const to = q.to ?? (await userNow(this.ctx, userId)).date;
     const from = q.from ?? addDays(to, -89);
     if (to < from || diffDays(from, to) > 366) throw badRequest('Intervalo inválido (máximo 366 dias)');
     if (q.habitId) await this.row(userId, q.habitId);
-    const tz = userTimezone(this.ctx, userId);
+    const tz = await userTimezone(this.ctx, userId);
     const rows = await this.ctx.adb.asService((db) =>
       db.all<{ date: string; created_at: string }>(
         `SELECT c.date, c.created_at FROM planlifedrb.habit_checkins c JOIN planlifedrb.habits h ON h.id = c.habit_id
@@ -427,7 +427,7 @@ export class HabitsService {
   }
 
   async today(userId: string) {
-    const now = userNow(this.ctx, userId);
+    const now = await userNow(this.ctx, userId);
     const items = (await this.list(userId)).filter((h) => h.today.scheduled);
     return {
       date: now.date,

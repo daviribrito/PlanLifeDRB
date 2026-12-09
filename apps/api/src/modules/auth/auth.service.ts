@@ -74,10 +74,6 @@ export class AuthService {
       values.push(userId);
       await db.run(`UPDATE planlifedrb.perfis SET ${sets.join(', ')} WHERE user_id = $${i}`, values);
     });
-    // Mantém sincronizado com SQLite para userNow/userTimezone (lib/user-time.ts é síncrono)
-    if (data.timezone !== undefined) {
-      this.ctx.db.run('UPDATE users SET timezone = ? WHERE id = ?', [data.timezone, userId]);
-    }
     return this.getProfile(userId, email);
   }
 

@@ -3,7 +3,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { type AppConfig, loadConfig, PROJECT_ROOT } from './config.js';
 import { type AppContext, type Clock, type FetchFn, systemClock } from './context.js';
-import { Database } from './db/database.js';
 import { PGliteDatabase } from './db/pglite.js';
 import { PgDatabase } from './db/pg.js';
 import type { Database as AsyncDatabase } from './db/types.js';
@@ -56,7 +55,6 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   }
   const ctx: AppContext = {
     config,
-    db: new Database(config.dbPath),
     adb,
     clock: opts.clock ?? systemClock,
     fetch: opts.fetch ?? globalThis.fetch.bind(globalThis),
@@ -152,7 +150,6 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   }
   app.addHook('onClose', async () => {
     services.notifications.stopScheduler();
-    ctx.db.close();
     await ctx.adb.close?.();
   });
   return { app, services, ctx, release };

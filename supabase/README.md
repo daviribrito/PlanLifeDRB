@@ -12,10 +12,13 @@ supabase/
 │   ├── 20261201000001_perfis_layout_inicio.sql perfis.layout_inicio (layout do Início) + CHECK + GRANT
 │   ├── 20261201000002_vault_sessions.sql      vault_sessions (sessão do cofre serverless, PL-007) + perfis.notificacoes_geradas_em
 │   └── 20261201000003_idempotency_keys.sql    idempotency_keys (idempotência de criação, PL-016)
-└── tests/                                      45 testes (PGlite) + gerador do TESTVALIDATIONS.md
+├── migrations-dev/   GERADO: as mesmas migrations para o schema de homologação planlifedrb_dev (ADR 0007)
+├── scripts/render-dev.ts                      gerador de migrations-dev/ (npm run render:dev -w supabase)
+└── tests/                                      50 testes (PGlite) + gerador do TESTVALIDATIONS.md
 apps/web/src/services/
 ├── authService.ts     loginPlanLife / cadastrarPlanLife (cenários A, B e C)
-└── supabaseClient.ts  createClient(..., { db: { schema: 'planlifedrb' } })
+├── appSchema.ts       schema do ambiente: VITE_DB_SCHEMA (planlifedrb ou planlifedrb_dev)
+└── supabaseClient.ts  createClient(..., { db: { schema: APP_SCHEMA } })
 ```
 
 ## Como aplicar no Supabase
@@ -56,6 +59,24 @@ No SQL Editor:
 select tablename, rowsecurity from pg_tables where schemaname = 'planlifedrb';   -- 21 linhas, todas true
 select slug, versao_termos_atual from ecossistema.apps;                         -- planlifedrb | 2026-11-28
 ```
+
+## Homologação: schema `planlifedrb_dev` (ADR 0007)
+
+O deploy de preview da branch `dev` usa o schema `planlifedrb_dev`, no mesmo projeto Supabase. Ele é um app a mais
+do ecossistema (`ecossistema.apps.slug = 'planlifedrb_dev'`), com as mesmas tabelas e o mesmo RLS da produção.
+
+1. **Aplicar as migrations de dev:** depois das migrations normais, rode no SQL Editor, na ordem, cada arquivo de
+   `supabase/migrations-dev/`. Não aplique a do ecossistema de novo: ela é compartilhada e não tem cópia de dev.
+2. **Expor o schema:** Project Settings → API → **Exposed schemas** → adicione `planlifedrb_dev` (além de `planlifedrb`).
+3. **Redirect URLs:** em Authentication → URL Configuration, inclua a URL do preview da Vercel, por exemplo
+   `https://plan-life-drb-git-dev-*.vercel.app/**`.
+4. **Variáveis do Preview na Vercel:** `DB_SCHEMA=planlifedrb_dev`, `VITE_DB_SCHEMA=planlifedrb_dev`,
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e um `APP_SECRET` próprio do dev.
+5. **Primeiro acesso:** no preview, use **Criar conta / ativar** com o mesmo e-mail e senha da produção. A conta é
+   vinculada ao `planlifedrb_dev` e passa a ter dados próprios lá.
+
+**Migration nova:** crie em `migrations/`, rode `npm run render:dev -w supabase` e commite também o arquivo gerado.
+O teste `tests/dev-schema.test.ts` falha no CI se `migrations-dev/` estiver desatualizado.
 
 ## Regras implementadas
 

@@ -14,8 +14,10 @@
  * no final, que usam o cliente padrão de ./supabaseClient.
  */
 import type { AuthError, Session, SupabaseClient, User } from '@supabase/supabase-js';
+import { APP_SCHEMA } from './appSchema';
 
-export const APP_SLUG = 'planlifedrb';
+/** Slug do app no ecossistema = schema do ambiente (planlifedrb ou planlifedrb_dev, ADR 0007). */
+export const APP_SLUG = APP_SCHEMA;
 /** Versão vigente dos Termos de Uso do PlanLifeDRB — deve bater com ecossistema.apps.versao_termos_atual */
 export const TERMOS_VERSAO = '2026-11-28';
 

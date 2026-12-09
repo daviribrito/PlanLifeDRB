@@ -8,7 +8,7 @@ import { signTestToken, TEST_JWT_SECRET } from './helpers.js';
 
 const perfil = { nome: 'Davi', fuso_horario: 'America/Sao_Paulo', layout_inicio: null };
 const ctx = {
-  config: { supabaseUrl: '', supabaseJwtSecret: TEST_JWT_SECRET },
+  config: { supabaseUrl: '', supabaseJwtSecret: TEST_JWT_SECRET, dbSchema: 'planlifedrb' },
   adb: { asService: async (fn: (db: unknown) => unknown) => fn({ get: async () => perfil }) },
 } as unknown as AppContext;
 

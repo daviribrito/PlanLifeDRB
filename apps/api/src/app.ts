@@ -49,9 +49,9 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   if (opts.adb) {
     adb = opts.adb;
   } else if (config.databaseUrl) {
-    adb = new PgDatabase(pgConfigFromUrl(config.databaseUrl));
+    adb = new PgDatabase(pgConfigFromUrl(config.databaseUrl), config.dbSchema);
   } else {
-    adb = new PGliteDatabase();
+    adb = new PGliteDatabase(config.dbSchema);
   }
   const ctx: AppContext = {
     config,

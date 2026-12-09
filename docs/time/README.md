@@ -28,8 +28,8 @@ Ideia/pedido ──► CTO (tarefa + critérios + responsável)
 
 | Branch | Para quê | O que acontece no push |
 |---|---|---|
-| `dev` | Padrão do dia a dia: todo commit e push vai para cá | CI (`.github/workflows/ci.yml`) + deploy de **preview** da Vercel, usado para homologar |
-| `main` | Produção | CI + deploy de **produção** em https://plan-life-drb.vercel.app/ |
+| `dev` | Padrão do dia a dia: todo commit e push vai para cá | CI (`.github/workflows/ci.yml`) + deploy de **preview** da Vercel, usado para homologar, com dados no schema `planlifedrb_dev` (ADR 0007) |
+| `main` | Produção | CI + deploy de **produção** em https://plan-life-drb.vercel.app/, schema `planlifedrb` |
 
 1. Implementar e commitar em `dev` e dar push (`git push`, upstream já é `origin/dev`).
 2. Esperar o CI ficar verde e homologar no deploy de preview da branch `dev` na Vercel.

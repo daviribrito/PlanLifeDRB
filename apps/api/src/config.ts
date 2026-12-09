@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveSchema } from './db/schema.js';
 import { randomToken } from './lib/crypto.js';
 
 /** Raiz do repositório (apps/api/src → ../../..) */
@@ -18,6 +19,8 @@ export interface AppConfig {
   dbPath: string;
   /** URL de conexão com o Postgres (Supabase). Obrigatório em produção. */
   databaseUrl: string;
+  /** Schema do app no Postgres e slug no ecossistema: planlifedrb (produção) ou planlifedrb_dev (homologação). ADR 0007. */
+  dbSchema: string;
   appSecret: string;
   /** CORS: false desabilita (padrão em produção), string define a origin permitida. */
   corsOrigin: string | false;
@@ -72,6 +75,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     host: env.HOST ?? '127.0.0.1',
     dbPath,
     databaseUrl,
+    dbSchema: resolveSchema(overrides.dbSchema ?? env.DB_SCHEMA),
     appSecret,
     corsOrigin: (overrides.corsOrigin !== undefined ? overrides.corsOrigin : env.CORS_ORIGIN) ?? false,
     supabaseUrl,

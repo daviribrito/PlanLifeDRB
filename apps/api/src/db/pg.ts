@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import type { Database, JwtClaims, Params } from './types.js';
 import { normalizeParams, PG_OID } from './types.js';
+import { DEFAULT_SCHEMA, sqlForSchema } from './schema.js';
 
 // Configura parsers de tipo globais do pg (executado uma vez no import do módulo).
 // Nenhuma conexão é criada aqui — só a função de parsing é registrada.
@@ -33,7 +34,8 @@ export class PgDatabase implements Database {
   private readonly pool: pg.Pool;
   private readonly txStorage = new AsyncLocalStorage<PoolClient>();
 
-  constructor(config: pg.PoolConfig) {
+  /** schema: schema do app neste ambiente (ADR 0007); as consultas escritas com `planlifedrb.` são reescritas para ele. */
+  constructor(config: pg.PoolConfig, private readonly schema: string = DEFAULT_SCHEMA) {
     this.pool = new pg.Pool({
       max: 3,
       idleTimeoutMillis: 10_000,
@@ -63,21 +65,21 @@ export class PgDatabase implements Database {
 
   async get<T>(sql: string, params?: Params): Promise<T | undefined> {
     return this.withClient(async (client) => {
-      const result = await client.query(sql, normalizeParams(params));
+      const result = await client.query(sqlForSchema(sql, this.schema), normalizeParams(params));
       return result.rows[0] as T | undefined;
     });
   }
 
   async all<T>(sql: string, params?: Params): Promise<T[]> {
     return this.withClient(async (client) => {
-      const result = await client.query(sql, normalizeParams(params));
+      const result = await client.query(sqlForSchema(sql, this.schema), normalizeParams(params));
       return result.rows as T[];
     });
   }
 
   async run(sql: string, params?: Params): Promise<{ changes: number }> {
     return this.withClient(async (client) => {
-      const result = await client.query(sql, normalizeParams(params));
+      const result = await client.query(sqlForSchema(sql, this.schema), normalizeParams(params));
       return { changes: result.rowCount ?? 0 };
     });
   }
@@ -152,7 +154,7 @@ export class PgDatabase implements Database {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await client.query(sql, normalizeParams(params));
+      const result = await client.query(sqlForSchema(sql, this.schema), normalizeParams(params));
       await client.query('COMMIT');
       return { changes: result.rowCount ?? 0 };
     } catch (err) {

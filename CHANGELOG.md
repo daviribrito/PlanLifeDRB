@@ -16,6 +16,11 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Ambiente de homologação separado da produção** (ADR 0007; aguardando QA; MINOR, sem rota nova). O deploy de
+  preview da branch `dev` usa o schema `planlifedrb_dev` no mesmo projeto Supabase, com as mesmas tabelas e o mesmo
+  RLS da produção. A API escolhe o schema por `DB_SCHEMA` e o front por `VITE_DB_SCHEMA` (padrão `planlifedrb`).
+  As migrations de dev são geradas em `supabase/migrations-dev/` (`npm run render:dev -w supabase`). CI no GitHub
+  Actions roda testes, typecheck e build a cada push em `dev`/`main`.
 - **Reformulação visual "Vidro calmo" — etapa 3: Hábitos** (designer; **verificado pelo QA em 2026-12-04**, com
   BUG-QA-N2 a N4 abertos, todos baixos; MINOR, sem rota nova).
   Topo com quatro números: hoje, meta da semana (com ritmo e 8 semanas), maior sequência e horário mais comum.

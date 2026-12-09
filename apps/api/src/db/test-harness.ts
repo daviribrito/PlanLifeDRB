@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SignJWT, type KeyLike, generateKeyPair, exportJWK } from 'jose';
 import { PGliteDatabase } from './pglite.js';
+import { DEFAULT_SCHEMA, migrationForSchema } from './schema.js';
 import type { Database, JwtClaims } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -22,9 +23,13 @@ const EMULATION_SQL = join(PROJECT_ROOT, 'supabase/tests/supabase-emulation.sql'
  * - Todas as migrations em supabase/migrations/*.sql aplicadas em ordem lexicográfica
  *
  * Uma instância por arquivo de teste; limpeza entre testes via truncateBusinessTables().
+ *
+ * Com `schema` (ex.: planlifedrb_dev), aplica também as migrations geradas para esse schema, como no
+ * Supabase real (ADR 0007): os dois schemas coexistem e o banco devolvido consulta o do ambiente.
  */
-export async function createTestDatabase(): Promise<PGliteDatabase> {
-  const db = new PGliteDatabase();
+export async function createTestDatabase(opts: { schema?: string } = {}): Promise<PGliteDatabase> {
+  const schema = opts.schema ?? DEFAULT_SCHEMA;
+  const db = new PGliteDatabase(schema);
 
   const emulation = await readFile(EMULATION_SQL, 'utf-8');
   await db.exec(emulation);
@@ -32,9 +37,10 @@ export async function createTestDatabase(): Promise<PGliteDatabase> {
   const entries = await readdir(MIGRATIONS_DIR);
   const sqlFiles = entries.filter((f) => f.endsWith('.sql')).sort();
 
-  for (const file of sqlFiles) {
-    const sql = await readFile(join(MIGRATIONS_DIR, file), 'utf-8');
-    await db.exec(sql);
+  const sqls = await Promise.all(sqlFiles.map((file) => readFile(join(MIGRATIONS_DIR, file), 'utf-8')));
+  for (const sql of sqls) await db.exec(sql);
+  if (schema !== DEFAULT_SCHEMA) {
+    for (const sql of sqls) if (/\bplanlifedrb\b/.test(sql)) await db.exec(migrationForSchema(sql, schema));
   }
 
   return db;
@@ -85,9 +91,11 @@ export interface TestUser {
  */
 export async function createTestUser(
   db: Database,
-  opts: { email: string; name: string; timezone?: string; userId?: string },
+  opts: { email: string; name: string; timezone?: string; userId?: string; app?: string },
 ): Promise<TestUser> {
   const userId = opts.userId ?? crypto.randomUUID();
+  // app de origem = schema do banco de teste (planlifedrb ou planlifedrb_dev)
+  const app = opts.app ?? (db instanceof PGliteDatabase ? db.schema : DEFAULT_SCHEMA);
 
   // Insere diretamente como superuser (asService usa a conexão sem troca de role em PGlite)
   await db.asService(async (sdb) => {
@@ -98,7 +106,7 @@ export async function createTestUser(
         userId,
         opts.email,
         JSON.stringify({
-          origin_app: 'planlifedrb',
+          origin_app: app,
           nome: opts.name,
           termos_aceitos: true,
           versao_termos: '2026-11-28',
@@ -123,7 +131,7 @@ export async function createTestUser(
   );
   const allowedApps = Array.isArray(row?.allowed_apps)
     ? (row.allowed_apps as string[])
-    : ['planlifedrb'];
+    : [app];
 
   const claims: JwtClaims = {
     sub: userId,

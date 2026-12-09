@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "validate": "tsx tests/validate.ts"
+    "validate": "tsx tests/validate.ts",
+    "render:dev": "tsx scripts/render-dev.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",

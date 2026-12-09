@@ -5,7 +5,7 @@
  * 1. Extrai Bearer token do header Authorization.
  * 2. Verifica assinatura: JWKS remoto (RS256/ES256) ou HS256 se SUPABASE_JWT_SECRET estiver configurado.
  * 3. Valida iss, aud, role, sub (UUID) e exp.
- * 4. Verifica se 'planlifedrb' está em app_metadata.allowed_apps → 403 APP_NOT_LINKED.
+ * 4. Verifica se o app do ambiente (config.dbSchema: 'planlifedrb' ou 'planlifedrb_dev') está em app_metadata.allowed_apps → 403 APP_NOT_LINKED.
  * 5. Carrega perfil de planlifedrb.perfis via adb.asService → 403 se não existir.
  * 6. Popula req.user e req.jwtClaims.
  */
@@ -109,9 +109,9 @@ export function requireAuth(ctx: AppContext, opts?: RequireAuthOptions) {
       throw unauthorized();
     }
 
-    // Verifica vínculo com planlifedrb
+    // Verifica vínculo com o app deste ambiente (o slug no ecossistema é o nome do schema, ADR 0007)
     const allowedApps = (claims.app_metadata?.allowed_apps ?? []) as string[];
-    if (!allowedApps.includes('planlifedrb')) {
+    if (!allowedApps.includes(ctx.config.dbSchema)) {
       throw new AppError(403, 'APP_NOT_LINKED', 'Conta não vinculada ao PlanLifeDRB');
     }
 

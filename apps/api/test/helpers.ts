@@ -71,10 +71,12 @@ export async function createTestApp(
     /** Liga o logger (nível info) gravando nesse destino — para testes de "nenhum segredo no log". */
     logStream?: BuildOptions['logStream'];
     loginPasswordVerifier?: BuildOptions['loginPasswordVerifier'];
+    /** Schema do ambiente (ADR 0007). Padrão: planlifedrb. */
+    schema?: string;
   } = {},
 ): Promise<TestApp> {
   const clock = new FakeClock(new Date(opts.now ?? '2026-12-01T15:00:00.000Z'));
-  const adb = await createTestDatabase();
+  const adb = await createTestDatabase({ schema: opts.schema });
 
   const built = await buildApp({
     config: {
@@ -82,6 +84,7 @@ export async function createTestApp(
       startScheduler: false,
       logLevel: opts.logStream ? 'info' : 'silent',
       supabaseJwtSecret: TEST_JWT_SECRET,
+      dbSchema: adb.schema,
       ...opts.config,
     },
     clock,

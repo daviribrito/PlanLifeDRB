@@ -272,7 +272,7 @@ Contexto: no dia 08/12 o sistema foi colocado em produção pela primeira vez (f
 
 1. ~~**CI no GitHub Actions**~~ **Feito em 2026-12-08:** `.github/workflows/ci.yml` roda em push e pull request para `main` (Node 22, `npm ci`), com um job separado para cada verificação: testes da API, do front e do Supabase, `typecheck` e `build:web`. Um job que falha não impede os outros de mostrar o resultado. Falta ligar a proteção de branch em `main` exigindo esses checks, para o merge ficar de fato bloqueado. A Vercel continua publicando a cada push, independente do CI.
 2. **Teste de fumaça pós-deploy:** chamar `/api/health` e uma rota autenticada na URL de produção depois de cada deploy.
-3. **Homologação:** usar os deploys de preview da Vercel com um projeto Supabase de teste antes de ir para `main`.
+3. **Homologação:** ~~projeto Supabase de teste~~ **Decidido em 2026-12-09 (ADR 0007):** o preview da branch `dev` usa o schema `planlifedrb_dev` no mesmo projeto Supabase, separado da produção. Falta aplicar as migrations de dev no Supabase e configurar as variáveis do Preview na Vercel.
 4. **SSL com verificação:** incluir o certificado CA do Supabase e ligar `rejectUnauthorized` (fecha o risco aceito no INC-08).
 5. **ADR da conexão em produção:** registrar a escolha de `POSTGRES_URL` (pooler) e do SSL, conforme a regra de ADRs do projeto.
 6. **Inventário de variáveis:** listar quais variáveis da Vercel a API realmente lê e remover as que não são usadas.

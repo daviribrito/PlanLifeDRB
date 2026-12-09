@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { PGlite } from '@electric-sql/pglite';
 import type { Database, JwtClaims, Params } from './types.js';
 import { normalizeParams, PG_OID } from './types.js';
+import { DEFAULT_SCHEMA, sqlForSchema } from './schema.js';
 
 /** Campo retornado pelo PGlite em cada coluna do resultado. */
 interface PGliteField {
@@ -85,7 +86,8 @@ export class PGliteDatabase implements Database {
   readonly raw: PGlite;
   private readonly txStorage = new AsyncLocalStorage<PGliteTx>();
 
-  constructor() {
+  /** schema: schema do app neste ambiente (ADR 0007); as consultas escritas com `planlifedrb.` são reescritas para ele. */
+  constructor(readonly schema: string = DEFAULT_SCHEMA) {
     this.raw = new PGlite();
   }
 
@@ -93,13 +95,17 @@ export class PGliteDatabase implements Database {
     return this.txStorage.getStore();
   }
 
-  private async execQuery<T>(sql: string, params: unknown[]): Promise<PGliteResult<T>> {
+  private async execQuery<T>(rawSql: string, params: unknown[]): Promise<PGliteResult<T>> {
+    const sql = sqlForSchema(rawSql, this.schema);
     const tx = this.currentTx();
     if (tx) return tx.query<T>(sql, params);
     return this.raw.query<T>(sql, params) as Promise<PGliteResult<T>>;
   }
 
-  /** Executa múltiplos statements SQL (separados por ;) sem parâmetros. */
+  /**
+   * Executa múltiplos statements SQL (separados por ;) sem parâmetros.
+   * Sem reescrita de schema: usado para aplicar migrations, que já vêm geradas para o schema certo.
+   */
   async exec(sql: string): Promise<void> {
     const tx = this.currentTx();
     if (tx) {

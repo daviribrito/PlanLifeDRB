@@ -7,9 +7,7 @@ import * as dates from '../src/lib/dates.js';
 import { computeStats, type HabitSchedule } from '../src/modules/habits/habit-stats.js';
 import { expandOccurrences, type Recurrence } from '../src/modules/routine/recurrence.js';
 import { buildStudyPlan, studyPlanSchema } from '../src/modules/routine/planner.js';
-import { VaultSessionStore } from '../src/modules/vault/vault-session.js';
 import * as legacy from './legacy/oracle.js';
-import { FakeClock } from './helpers.js';
 
 const both = (src: Parameters<typeof expandOccurrences>[0], from: string, to: string) => {
   const a = expandOccurrences(src, from, to);
@@ -207,43 +205,5 @@ describe('datas corrompidas (JSON no banco) — BUG-QA-A1', () => {
         }
       }
     }
-  });
-});
-
-describe('VaultSessionStore: bordas', () => {
-  const TTL = 60_000;
-  it('expiresAt de sessão expirada mas ainda não varrida', () => {
-    const clock = new FakeClock(new Date('2026-12-01T12:00:00Z'));
-    const store = new VaultSessionStore(clock, TTL);
-    const { token } = store.create('u1', Buffer.alloc(32, 1));
-    clock.advance(TTL + 1);
-    // Sem touch/create desde a expiração, expiresAt ainda devolve o instante já vencido (BUG-QA-A2, baixa).
-    // O handoff dizia "devolve null"; só é null depois de um touch() ou de um create() varrer a sessão.
-    expect(store.expiresAt(token)).toBe('2026-12-01T12:01:00.000Z');
-    expect(store.touch('u1', token)).toBeNull();
-    expect(store.expiresAt(token)).toBeNull();
-  });
-
-  it('expira exatamente em ttl (<=) de forma consistente entre touch e isUnlocked', () => {
-    const clock = new FakeClock(new Date('2026-12-01T12:00:00Z'));
-    const store = new VaultSessionStore(clock, TTL);
-    const { token } = store.create('u1', Buffer.alloc(32, 1));
-    clock.advance(TTL);
-    expect(store.isUnlocked('u1')).toBe(false);
-    expect(store.touch('u1', token)).toBeNull();
-  });
-
-  it('revoke/revokeUser zeram a DEK', () => {
-    const clock = new FakeClock(new Date('2026-12-01T12:00:00Z'));
-    const store = new VaultSessionStore(clock, TTL);
-    const a = Buffer.alloc(32, 9);
-    const t = store.create('u1', a);
-    store.revoke(t.token);
-    expect(a.every((x) => x === 0)).toBe(true);
-    const b = Buffer.alloc(32, 9);
-    store.create('u2', b);
-    store.revokeUser('u2');
-    expect(b.every((x) => x === 0)).toBe(true);
-    expect(store.size).toBe(0);
   });
 });

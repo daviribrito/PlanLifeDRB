@@ -27,7 +27,8 @@ Registro dos erros que o PlanLifeDRB enfrentou, em ordem de tempo, com a evidên
 | 2026-12-08 23:16 | INC-07 — API recusa token válido (401): segredo HS256 vs. token ES256 | incidente | `6004a67` |
 | 2026-12-08 23:24 | INC-08 — API dá 500: timeout ao conectar no Postgres | incidente | `30fc4d5` |
 | 2026-12-08 23:30 | Sistema em produção funcionando: login, Início e rotas da API com 200 | marco | — |
-| 2026-12-08 | INC-09 — 2 testes do front desatualizados desde a migração | dívida de teste | este commit |
+| 2026-12-08 | INC-09 — 2 testes do front desatualizados desde a migração | dívida de teste | `53f99fb` |
+| 2026-12-10 | INC-10 — Cofre volta a trancar: sessão em memória numa função serverless | incidente | branch `dev` |
 
 ---
 
@@ -255,6 +256,20 @@ Contexto: no dia 08/12 o sistema foi colocado em produção pela primeira vez (f
   4. Por que passava despercebido? Não há CI que rode e mostre as duas suítes a cada push.
   5. Por que não há CI? O deploy automático da Vercel foi configurado antes de qualquer verificação automática. **Causa raiz:** ausência de CI bloqueando push com teste quebrado.
 
+### INC-10 — Cofre volta para "destrancar" logo depois do código certo
+
+- **Data:** 2026-12-10 · **Severidade:** alta (Cofre inutilizável em produção) · **Área:** api, supabase
+- **Evidência:** o usuário digita palavra mestre + código 2FA e a tela volta para "Destrancar". Nos logs da Vercel: `POST /api/vault/unlock` aceito, `GET /api/vault/entries` carrega uma vez, e o `GET /api/vault/status` seguinte responde trancado. Os requests aparecem em instâncias diferentes da função (hostnames `169.254.2.37`, `169.254.51.37`, `169.254.32.253`…).
+- **Análise:** `VaultSessionStore` guardava a sessão do Cofre (com a chave que decifra as senhas) num `Map` na memória do processo. Na Vercel cada request pode cair numa instância nova, que não tem essa sessão e responde 423/trancado. A ADR 0002 (2026-11-30) já previa guardar a sessão na tabela `planlifedrb.vault_sessions` e a migration existia, mas o código nunca foi trocado. Além disso, a consulta à API REST do Supabase mostrou que, no schema de produção `planlifedrb`, as migrations `20261201000002_vault_sessions` e `20261201000003_idempotency_keys` não foram aplicadas (as de 09/12 foram). Em `planlifedrb_dev` as duas existem.
+- **Ação:** `VaultSessionStore` passou a ler e gravar em `vault_sessions`, como na ADR 0002: token só no cliente, `token_hash` no banco, chave do Cofre cifrada com AES-256-GCM usando uma chave derivada do token + `APP_SECRET`, uma sessão por usuário, expiração deslizante e limpeza de sessões vencidas ao abrir uma nova. Teste novo cobre duas instâncias da API compartilhando o banco. **Pendente para produção:** aplicar as duas migrations de 01/12 no schema `planlifedrb` antes de promover para `main`.
+- **5 porquês:**
+  1. Por que o Cofre voltava a trancar? O request seguinte não encontrava a sessão aberta.
+  2. Por que não encontrava? A sessão estava na memória de outra instância da função.
+  3. Por que ficava na memória? `VaultSessionStore` foi escrito para o servidor único da fase SQLite e não foi trocado na migração.
+  4. Por que a troca ficou de fora, se a ADR 0002 já a previa? A migração (PL-006/PL-010) focou em trocar SQL e deixou os stores em memória para depois, e os testes rodam num processo só, onde a sessão em memória sempre funciona.
+  5. Por que nenhum teste pegou? Não há teste que simule duas instâncias, e não há conferência de que as migrations do repositório estão aplicadas em produção. **Causa raiz:** estado em memória num ambiente serverless, somado a migrations sem controle de aplicação por ambiente.
+- **Mesmo risco, ainda aberto:** `LoginRateLimiter` (limite de tentativas da senha de login usada no Cofre) também vive em memória e, na Vercel, conta separado em cada instância.
+
 ---
 
 ## 4. Causas raiz comuns
@@ -267,6 +282,8 @@ Contexto: no dia 08/12 o sistema foi colocado em produção pela primeira vez (f
 | Sem CI: testes quebrados chegam ao `main` e vão direto para produção | INC-09, e indiretamente todos | CI criado em 2026-12-08 (`.github/workflows/ci.yml`). Bloquear merge depende de proteção de branch no GitHub (pendente). |
 | Análise do sintoma antes da causa (front tratado antes de confirmar o 401 da API) | INC-06 → INC-07 | Lição registrada. |
 | Concorrência e regras duplicadas sem critério de aceite | Q1, Q4 | Corrigido nos casos encontrados. |
+| Estado em memória numa função serverless | INC-10 | Sessão do Cofre no banco. `LoginRateLimiter` ainda em memória. |
+| Migrations sem controle de aplicação por ambiente | INC-10 | Pendente: `vault_sessions` e `idempotency_keys` faltam em `planlifedrb`. |
 
 ### Pendências para evitar repetição
 

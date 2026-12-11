@@ -32,7 +32,7 @@ export function createServices(ctx: AppContext, overrides: { loginPasswordVerifi
   const routine = new RoutineService(ctx);
   const habits = new HabitsService(ctx, routine);
   const finance = new FinanceService(ctx);
-  const vaultSessions = new VaultSessionStore(ctx.clock, ctx.config.vaultSessionMinutes * 60_000);
+  const vaultSessions = new VaultSessionStore(ctx.adb, ctx.clock, ctx.config.vaultSessionMinutes * 60_000, ctx.config.appSecret);
   const vault = new VaultService(ctx, vaultSessions, {
     loginVerifier: overrides.loginPasswordVerifier ?? new SupabaseLoginPasswordVerifier(ctx.config, ctx.fetch),
     loginThrottle: new LoginRateLimiter(() => ctx.clock.now().getTime()),

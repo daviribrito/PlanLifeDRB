@@ -21,7 +21,7 @@ export async function vaultRoutes(app: FastifyInstance, { services }: { services
   app.post('/setup/confirm', async (req) => v.confirmSetup(req.user.id, req.body));
   app.post('/unlock', async (req) => v.unlock(req.user.id, req.body));
   app.post('/lock', async (req, reply) => {
-    v.lock(req.user.id);
+    await v.lock(req.user.id);
     return reply.code(204).send();
   });
   app.post('/master', async (req) => v.changeMaster(req.user.id, vt(req), req.body));

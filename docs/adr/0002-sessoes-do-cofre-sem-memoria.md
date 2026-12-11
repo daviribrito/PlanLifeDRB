@@ -1,7 +1,7 @@
 # ADR 0002 — Sessões do Cofre sem memória (serverless)
 
 - **Data:** 2026-11-30
-- **Status:** proposto (revisão de segurança do dev-senior antes de aceitar)
+- **Status:** aceito; implementado em 2026-12-10 (`apps/api/src/modules/vault/vault-session.ts`, INC-10 em `docs/cronologia.md`)
 - **Depende de:** ADR 0001
 
 ## Contexto

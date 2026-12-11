@@ -151,11 +151,12 @@ export class VaultService {
   async status(userId: string, vaultToken?: string) {
     const cfg = await this.config(userId);
     const counts = await this.expiryCounts(userId);
+    const session = cfg ? await this.sessions.session(userId, vaultToken) : null;
     return {
       configured: !!cfg && cfg.totp_confirmed,
       pendingConfirmation: !!cfg && !cfg.totp_confirmed,
-      unlocked: !!vaultToken && !!cfg && this.sessions.touch(userId, vaultToken) !== null,
-      sessionExpiresAt: vaultToken ? this.sessions.expiresAt(vaultToken) : null,
+      unlocked: session !== null,
+      sessionExpiresAt: session?.expiresAt ?? null,
       lockedUntil: cfg?.locked_until && cfg.locked_until > nowIso(this.ctx) ? cfg.locked_until : null,
       rotationDays: cfg?.rotation_days ?? 90,
       recoveryCodesLeft: cfg ? await this.recoveryCodesLeft(userId) : 0,
@@ -259,7 +260,7 @@ export class VaultService {
       if (!rows.length) throw setupChanged();
       return this.issueRecoveryCodes(userId);
     });
-    return { recoveryCodes, ...this.openSession(userId, dek) };
+    return { recoveryCodes, ...(await this.openSession(userId, dek)) };
   }
 
   // ------------------------------------------------------------ reset / novos códigos (ADR 0006)
@@ -307,8 +308,7 @@ export class VaultService {
       }
       return existed;
     });
-    // Sessões do Cofre em memória (fase SQLite) só morrem depois do commit.
-    this.sessions.revokeUser(userId);
+    await this.sessions.revokeUser(userId);
     return { status: await this.status(userId), wiped };
   }
 
@@ -321,14 +321,14 @@ export class VaultService {
     const before = await this.config(userId);
     // Antes do token: o bloqueio já revogou a sessão, e "bloqueado até HH:mm" diz mais que "trancado".
     if (before) this.assertNotTempLocked(before);
-    this.requireDek(userId, vaultToken);
+    await this.requireDek(userId, vaultToken);
     const data = parse(regenerateCodesSchema, input);
     if (!before || !before.totp_confirmed) throw locked();
 
     const unwrapped = await this.unwrap(userId, before, data.masterPassword);
     const { cfg, dek } = await this.recheckAfterWait(userId, before, unwrapped);
     if (!dek) return this.fail(userId);
-    this.requireDek(userId, vaultToken); // trancado ou apagado durante a espera
+    await this.requireDek(userId, vaultToken); // trancado ou apagado durante a espera
 
     const recoveryCodes = await this.ctx.adb.asService(async (_db) => {
       if (!(await this.consumeSecondFactor(userId, cfg, dek, data))) return null;
@@ -364,11 +364,11 @@ export class VaultService {
     });
     if (!accepted) return this.fail(userId);
 
-    return { ...this.openSession(userId, dek), recoveryCodesLeft: await this.recoveryCodesLeft(userId) };
+    return { ...(await this.openSession(userId, dek)), recoveryCodesLeft: await this.recoveryCodesLeft(userId) };
   }
 
-  lock(userId: string): void {
-    this.sessions.revokeUser(userId);
+  async lock(userId: string): Promise<void> {
+    await this.sessions.revokeUser(userId);
   }
 
   /**
@@ -379,7 +379,7 @@ export class VaultService {
   async changeMaster(userId: string, vaultToken: string | undefined, input: unknown) {
     const before = await this.config(userId);
     if (before) this.assertNotTempLocked(before);
-    this.requireDek(userId, vaultToken);
+    await this.requireDek(userId, vaultToken);
     const data = parse(changeMasterSchema, input);
     if (!before || !before.totp_confirmed) throw locked();
     const user = await this.ctx.adb.asService((db) =>
@@ -392,7 +392,7 @@ export class VaultService {
     const unwrapped = await this.unwrap(userId, before, data.currentMasterPassword);
     const { cfg, dek } = await this.recheckAfterWait(userId, before, unwrapped);
     if (!dek) return this.fail(userId);
-    this.requireDek(userId, vaultToken); // trancado ou apagado durante a espera
+    await this.requireDek(userId, vaultToken); // trancado ou apagado durante a espera
     const accepted = await this.ctx.adb.asService(async (_db) => {
       if (!(await this.consumeSecondFactor(userId, cfg, dek, { totpCode: data.totpCode }))) return false;
       await this.clearFailures(userId); // só o contador do Cofre; o do login nunca é zerado aqui
@@ -411,7 +411,7 @@ export class VaultService {
     });
     // A sessão pode ter sido revogada durante as esperas (bloqueio, trancar, reset): sem isto, um pedido em
     // voo reabriria o Cofre bloqueado.
-    this.requireDek(userId, vaultToken);
+    await this.requireDek(userId, vaultToken);
     // Só re-embrulha a DEK (as entradas não precisam ser recifradas), e só se a chave ainda é a conferida.
     const rows = await this.ctx.adb.asService((db) =>
       db.all<{ user_id: string }>(
@@ -427,7 +427,7 @@ export class VaultService {
       ),
     );
     if (!rows.length) throw conflict('A palavra mestre foi alterada em outro lugar. Destranque o Cofre e tente de novo.');
-    return this.openSession(userId, dek);
+    return await this.openSession(userId, dek);
   }
 
   async updateSettings(userId: string, input: unknown) {
@@ -442,7 +442,7 @@ export class VaultService {
   // ------------------------------------------------------------ entradas
 
   async listEntries(userId: string, vaultToken: string | undefined, filter: { status?: string; q?: string } = {}) {
-    const dek = this.requireDek(userId, vaultToken);
+    const dek = await this.requireDek(userId, vaultToken);
     const rows = await this.ctx.adb.asService((db) =>
       db.all<EntryRow>('SELECT * FROM planlifedrb.vault_entries WHERE user_id = $1', [userId]),
     );
@@ -460,7 +460,7 @@ export class VaultService {
   }
 
   async getEntry(userId: string, vaultToken: string | undefined, id: string) {
-    const dek = this.requireDek(userId, vaultToken);
+    const dek = await this.requireDek(userId, vaultToken);
     const row = await this.entryRow(userId, id);
     const data = this.decryptEntry(row, dek);
     return { ...this.toSummary(userId, row, data, await this.summaryContext(userId)), notes: data.notes, historyCount: data.history.length };
@@ -468,18 +468,18 @@ export class VaultService {
 
   /** Revela a senha (endpoint separado para facilitar auditoria e não vazar em listagens). */
   async revealPassword(userId: string, vaultToken: string | undefined, id: string) {
-    const dek = this.requireDek(userId, vaultToken);
+    const dek = await this.requireDek(userId, vaultToken);
     const data = this.decryptEntry(await this.entryRow(userId, id), dek);
     return { password: data.password };
   }
 
   async passwordHistory(userId: string, vaultToken: string | undefined, id: string) {
-    const dek = this.requireDek(userId, vaultToken);
+    const dek = await this.requireDek(userId, vaultToken);
     return this.decryptEntry(await this.entryRow(userId, id), dek).history;
   }
 
   async createEntry(userId: string, vaultToken: string | undefined, input: unknown) {
-    const dek = this.requireDek(userId, vaultToken);
+    const dek = await this.requireDek(userId, vaultToken);
     const d = parse(createEntrySchema, input);
     const password = d.password ?? this.generate(d.generate);
     const id = randomUUID();
@@ -503,7 +503,7 @@ export class VaultService {
   }
 
   async updateEntry(userId: string, vaultToken: string | undefined, id: string, input: unknown) {
-    const dek = this.requireDek(userId, vaultToken);
+    const dek = await this.requireDek(userId, vaultToken);
     const p = parse(updateEntrySchema, input);
     const row = await this.entryRow(userId, id);
     const cur = this.decryptEntry(row, dek);
@@ -531,7 +531,7 @@ export class VaultService {
   }
 
   async deleteEntry(userId: string, vaultToken: string | undefined, id: string) {
-    this.requireDek(userId, vaultToken);
+    await this.requireDek(userId, vaultToken);
     await this.entryRow(userId, id);
     await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.vault_entries WHERE id = $1', [id]));
   }
@@ -577,14 +577,14 @@ export class VaultService {
     }
   }
 
-  private requireDek(userId: string, vaultToken: string | undefined): Buffer {
-    const dek = this.sessions.touch(userId, vaultToken);
+  private async requireDek(userId: string, vaultToken: string | undefined): Promise<Buffer> {
+    const dek = await this.sessions.touch(userId, vaultToken);
     if (!dek) throw locked();
     return dek;
   }
 
-  private openSession(userId: string, dek: Buffer) {
-    const { token, expiresAt } = this.sessions.create(userId, dek);
+  private async openSession(userId: string, dek: Buffer) {
+    const { token, expiresAt } = await this.sessions.create(userId, dek);
     return { vaultToken: token, expiresAt };
   }
 
@@ -714,7 +714,7 @@ export class VaultService {
     const row = rows[0];
     if (!row) return this.throwLockedState(userId);
     // Decisão do dono (2026-12-02): o bloqueio também fecha o Cofre que estiver aberto (ADR 0006 §3).
-    if (row.locked_until) this.sessions.revokeUser(userId);
+    if (row.locked_until) await this.sessions.revokeUser(userId);
     throw new AppError(401, code, message, {
       attemptsLeft: row.locked_until ? 0 : max - row.failed_attempts,
       lockedUntil: row.locked_until,

@@ -7,6 +7,7 @@ import type { AiProvider, AiSettings, User, VaultStatus } from '../api/types';
 import { tile } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { toast } from '../components/Toast';
+import { IntegrationsSection } from '../components/integrations/IntegrationsSection';
 import { Segmented } from '../components/ui';
 import { RegenerateCodesSheet } from '../components/vault/RegenerateCodesSheet';
 import { ResetVaultSheet } from '../components/vault/ResetVaultSheet';
@@ -26,7 +27,7 @@ export function SettingsPage() {
   const me = useApi<User>('/auth/me');
   return (
     <main className="page settings">
-      <PageHeader title="Ajustes" sub={aiOff ? 'Perfil, aparência e segurança' : 'Perfil, aparência, assistente de IA e segurança'} />
+      <PageHeader title="Ajustes" sub={aiOff ? 'Perfil, aparência, segurança e integrações' : 'Perfil, aparência, assistente de IA, segurança e integrações'} />
       <div className="settings-grid">
         <div className="stack">
           <ProfileSection />
@@ -36,6 +37,7 @@ export function SettingsPage() {
         <div className="stack">
           {!aiOff && <AiSection />}
           <VaultSection />
+          <IntegrationsSection />
         </div>
       </div>
       <p className="footnote secondary" style={{ marginTop: 'var(--s-6)', textAlign: 'center' }}>

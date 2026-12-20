@@ -1495,6 +1495,17 @@ input[type='range'] { width: 100%; accent-color: var(--tint); }
   font-size: var(--t-headline);
   font-weight: 600;
 }
+.settings-subtitle {
+  margin: var(--s-4) 0 var(--s-2);
+  color: var(--label);
+  font-size: var(--t-subhead, 15px);
+  font-weight: 600;
+}
+/* Ajustes → Integrações e tela de autorização do conector (ADR 0010) */
+.list-plain { list-style: none; margin: 0; padding: 0; }
+.list-plain > li + li { border-top: 1px solid var(--separator); }
+.list-plain > li > span { min-width: 0; overflow-wrap: anywhere; }
+.oauth-page { max-width: 520px; margin-inline: auto; }
 .settings-row { padding: var(--s-3) 0; min-width: 0; }
 .settings-row:first-child { padding-top: 0; }
 .settings-row:last-child { padding-bottom: 0; }

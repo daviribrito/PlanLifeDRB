@@ -16,6 +16,13 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Integrações: chave de API, login OAuth e servidor MCP para assistentes de IA** (ADR 0010; aguardando QA; MINOR,
+  rotas novas `POST /api/mcp`, `/api/integrations/*`, `/api/oauth/register`, `/api/oauth/token` e
+  `/.well-known/oauth-*`; tabelas novas `api_keys`, `oauth_clients`, `oauth_codes`, `oauth_refresh_tokens`).
+  Em **Ajustes → Integrações** dá para gerar chaves de API (só leitura, leitura e escrita, com ou sem finanças, com
+  validade opcional) e ver e desconectar apps conectados. O Claude se conecta como conector personalizado pelo
+  endereço `/api/mcp`, com aprovação na tela nova `/oauth/authorize`. As ferramentas são as mesmas do assistente
+  interno. Nenhuma chave abre o Cofre de Senhas, a configuração da IA ou a gestão de chaves.
 - **Planos de estudo: acompanhar e editar** (aguardando QA; MINOR, rota nova `PATCH /api/routine/plans/:id`). Tocar no
   plano em Rotina abre o andamento com as sessões atrasadas, próximas e feitas para marcar como feitas, e a edição de
   nome e descrição (as sessões com o nome antigo acompanham).

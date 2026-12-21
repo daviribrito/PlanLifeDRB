@@ -16,6 +16,12 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Assistente: várias IAs, escolha automática e conversa por voz** (ADR 0011; aguardando QA; MINOR, rota nova
+  `DELETE /api/ai/connections/:provider`, campos novos em `/api/ai/settings` e `/api/ai/chat`; tabela nova
+  `ai_connections`). Em **Ajustes → Assistente de IA** dá para conectar Gemini, Claude e OpenAI ao mesmo tempo. No
+  automático, pedidos simples vão ao Gemini e os complexos ao Claude; a resposta diz qual IA foi usada e por quê, e
+  "usa o Claude" ou o seletor do painel troca a IA da conversa. Se a IA escolhida falhar antes de agir, o assistente
+  tenta outra e avisa. O microfone do painel dita o pedido e a resposta é lida em voz alta (voz do navegador).
 - **Integrações: chave de API, login OAuth e servidor MCP para assistentes de IA** (ADR 0010; aguardando QA; MINOR,
   rotas novas `POST /api/mcp`, `/api/integrations/*`, `/api/oauth/register`, `/api/oauth/token` e
   `/.well-known/oauth-*`; tabelas novas `api_keys`, `oauth_clients`, `oauth_codes`, `oauth_refresh_tokens`).

@@ -6,10 +6,12 @@ import { decrypt, encrypt, subKey } from '../../lib/crypto.js';
 import { AppError, badRequest, notFound, parse } from '../../lib/errors.js';
 import type { Services } from '../../services.js';
 import { type AgentAction, runAgent } from './agent.js';
+import { AnthropicProvider } from './providers/anthropic.js';
 import { GeminiProvider } from './providers/gemini.js';
 import { OpenAICompatibleProvider } from './providers/openai.js';
 import type { ChatMessage, LLMProvider } from './providers/types.js';
 import { buildSystemPrompt, buildTools } from './tools.js';
+import { classify, isOnlySwitch, namedChoice, type ProviderId, type Tier } from './router.js';
 
 export const AI_PROVIDERS = [
   {
@@ -20,6 +22,8 @@ export const AI_PROVIDERS = [
     suggestedModels: ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'],
     requiresApiKey: true,
     keyUrl: 'https://aistudio.google.com/apikey',
+    label: 'Gemini',
+    free: true,
   },
   {
     id: 'openai',
@@ -28,24 +32,49 @@ export const AI_PROVIDERS = [
     suggestedModels: ['gpt-4.1-mini', 'gpt-4.1'],
     requiresApiKey: false,
     keyUrl: 'https://platform.openai.com/api-keys',
+    label: 'OpenAI',
+    free: false,
+  },
+  {
+    id: 'anthropic',
+    name: 'Anthropic Claude',
+    defaultModel: 'claude-opus-5-5',
+    suggestedModels: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+    requiresApiKey: true,
+    keyUrl: 'https://console.anthropic.com/settings/keys',
+    label: 'Claude',
+    free: false,
   },
 ] as const;
 
-type ProviderId = (typeof AI_PROVIDERS)[number]['id'];
+const PROVIDER_IDS = ['gemini', 'openai', 'anthropic'] as const;
+const meta = (id: ProviderId) => AI_PROVIDERS.find((p) => p.id === id)!;
 
 export const settingsSchema = z.object({
-  provider: z.enum(['gemini', 'openai']),
+  /** Conexão a criar/alterar (a chave e o modelo são por provedor). Ausente = só preferências. */
+  provider: z.enum(PROVIDER_IDS).optional(),
   model: z.string().trim().min(1).max(100).optional(),
   /** string = define, null = remove, ausente = mantém */
   apiKey: z.string().trim().min(8).max(500).nullable().optional(),
   baseUrl: z.string().url().max(300).nullable().optional(),
   temperature: z.number().min(0).max(2).optional(),
+  /** 'auto' = escolhe a IA pelo tipo de pedido; um provedor = usa sempre esse. */
+  routing: z.enum(['auto', ...PROVIDER_IDS]).optional(),
+  simpleProvider: z.enum(PROVIDER_IDS).optional(),
+  complexProvider: z.enum(PROVIDER_IDS).optional(),
 });
 
 export const chatSchema = z.object({
   message: z.string().trim().min(1).max(60_000),
   conversationId: z.string().uuid().optional(),
+  /** IA escolhida na conversa (seletor do painel ou "usa o Claude"); ausente/'auto' = automático. */
+  provider: z.enum(['auto', ...PROVIDER_IDS]).optional(),
+  model: z.string().trim().min(1).max(100).optional(),
+  /** A mensagem veio de voz (só registro; a resposta é a mesma). */
+  voice: z.boolean().optional(),
 });
+
+export const testSchema = z.object({ provider: z.enum(PROVIDER_IDS).optional() }).optional();
 
 interface SettingsRow {
   provider: ProviderId;
@@ -53,7 +82,39 @@ interface SettingsRow {
   api_key_enc: string | null;
   base_url: string | null;
   temperature: number;
+  routing: 'auto' | ProviderId;
+  simple_provider: ProviderId;
+  complex_provider: ProviderId;
   updated_at: string;
+}
+
+interface ConnectionRow {
+  provider: ProviderId;
+  model: string;
+  api_key_enc: string | null;
+  base_url: string | null;
+  updated_at: string;
+}
+
+/** Qual IA respondeu e por quê (mostrado na conversa). */
+export interface ModelInfo {
+  provider: ProviderId;
+  providerName: string;
+  model: string;
+  /** true = escolhida automaticamente pelo tipo de pedido */
+  auto: boolean;
+  tier: Tier | null;
+  reason: string;
+  /** Frase pronta para a conversa (e para a voz). */
+  note: string;
+}
+
+interface Choice {
+  provider: ProviderId;
+  model?: string;
+  auto: boolean;
+  tier: Tier | null;
+  reason: string;
 }
 
 /** Quantas mensagens anteriores entram como contexto. */
@@ -73,7 +134,9 @@ export class AiService {
     this.providerFactory = (s) =>
       s.provider === 'gemini'
         ? new GeminiProvider({ apiKey: s.apiKey ?? '', model: s.model, baseUrl: s.baseUrl }, ctx.fetch)
-        : new OpenAICompatibleProvider({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl }, ctx.fetch);
+        : s.provider === 'anthropic'
+          ? new AnthropicProvider({ apiKey: s.apiKey ?? '', model: s.model, baseUrl: s.baseUrl }, ctx.fetch)
+          : new OpenAICompatibleProvider({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl }, ctx.fetch);
   }
 
   /** Permite injetar um provedor falso em testes. */
@@ -87,52 +150,89 @@ export class AiService {
 
   // ------------------------------------------------------------ configurações
 
+  /**
+   * Preferências + IAs conectadas. Os campos provider/model/baseUrl/hasApiKey/apiKeyPreview descrevem
+   * a conexão principal (a última salva), como antes do ADR 0011.
+   */
   async getSettings(userId: string) {
     const r = await this.row(userId);
-    if (!r) return { configured: false, provider: null, model: null, baseUrl: null, temperature: 0.4, hasApiKey: false, apiKeyPreview: null, updatedAt: null };
-    const key = r.api_key_enc ? this.decryptKey(userId, r.api_key_enc) : null;
-    const needsKey = AI_PROVIDERS.find((p) => p.id === r.provider)!.requiresApiKey;
+    const conns = await this.connectionRows(userId);
+    const connections = conns.map((c) => this.connectionView(userId, c));
+    const primary = connections.find((c) => c.provider === r?.provider) ?? null;
     return {
-      configured: !needsKey || !!key,
-      provider: r.provider,
-      model: r.model,
-      baseUrl: r.base_url,
-      temperature: r.temperature,
-      hasApiKey: !!key,
-      apiKeyPreview: key ? `••••${key.slice(-4)}` : null, // a chave nunca volta inteira
-      updatedAt: r.updated_at,
+      configured: connections.some((c) => c.configured),
+      provider: primary?.provider ?? null,
+      model: primary?.model ?? null,
+      baseUrl: primary?.baseUrl ?? null,
+      temperature: r ? Number(r.temperature) : 0.4,
+      hasApiKey: primary?.hasApiKey ?? false,
+      apiKeyPreview: primary?.apiKeyPreview ?? null, // a chave nunca volta inteira
+      routing: r?.routing ?? 'auto',
+      simpleProvider: r?.simple_provider ?? 'gemini',
+      complexProvider: r?.complex_provider ?? 'anthropic',
+      connections,
+      updatedAt: r?.updated_at ?? null,
     };
   }
 
   async saveSettings(userId: string, input: unknown) {
     const d = parse(settingsSchema, input);
     const cur = await this.row(userId);
-    const providerChanged = cur && cur.provider !== d.provider;
-    const meta = AI_PROVIDERS.find((p) => p.id === d.provider)!;
-    const apiKeyEnc =
-      d.apiKey === undefined ? (providerChanged ? null : (cur?.api_key_enc ?? null)) : d.apiKey === null ? null : encrypt(d.apiKey, this.keyKey, `ai:${userId}`);
+    const now = nowIso(this.ctx);
+
+    if (d.provider) {
+      const c = await this.connectionRow(userId, d.provider);
+      const m = meta(d.provider);
+      const apiKeyEnc = d.apiKey === undefined ? (c?.api_key_enc ?? null) : d.apiKey === null ? null : encrypt(d.apiKey, this.keyKey, `ai:${userId}`);
+      await this.ctx.adb.asService((db) =>
+        db.run(
+          `INSERT INTO planlifedrb.ai_connections (user_id, provider, model, api_key_enc, base_url, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (user_id, provider) DO UPDATE SET model=excluded.model, api_key_enc=excluded.api_key_enc,
+             base_url=excluded.base_url, updated_at=excluded.updated_at`,
+          [userId, d.provider, d.model ?? c?.model ?? m.defaultModel, apiKeyEnc, d.baseUrl !== undefined ? d.baseUrl : (c?.base_url ?? null), now],
+        ),
+      );
+    }
+
+    const provider = d.provider ?? cur?.provider ?? d.simpleProvider ?? 'gemini';
+    // Padrão: Gemini (gratuito) nos pedidos simples e Claude nos complexos. Se a IA do tipo não estiver
+    // conectada, o chat usa outra e avisa (attempts).
+    const simple = d.simpleProvider ?? cur?.simple_provider ?? 'gemini';
+    const complex = d.complexProvider ?? cur?.complex_provider ?? 'anthropic';
+    const primaryModel = (await this.connectionRow(userId, provider))?.model ?? meta(provider).defaultModel;
     await this.ctx.adb.asService((db) =>
       db.run(
-        `INSERT INTO planlifedrb.ai_settings (user_id, provider, model, api_key_enc, base_url, temperature, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model, api_key_enc=excluded.api_key_enc,
-           base_url=excluded.base_url, temperature=excluded.temperature, updated_at=excluded.updated_at`,
+        `INSERT INTO planlifedrb.ai_settings (user_id, provider, model, api_key_enc, base_url, temperature, routing, simple_provider, complex_provider, updated_at)
+         VALUES ($1, $2, $3, NULL, NULL, $4, $5, $6, $7, $8)
+         ON CONFLICT (user_id) DO UPDATE SET provider=excluded.provider, model=excluded.model, api_key_enc=NULL, base_url=NULL, temperature=excluded.temperature,
+           routing=excluded.routing, simple_provider=excluded.simple_provider, complex_provider=excluded.complex_provider, updated_at=excluded.updated_at`,
         [
           userId,
-          d.provider,
-          d.model ?? (providerChanged || !cur ? meta.defaultModel : cur.model),
-          apiKeyEnc,
-          d.baseUrl !== undefined ? d.baseUrl : providerChanged ? null : (cur?.base_url ?? null),
-          d.temperature ?? cur?.temperature ?? 0.4,
-          nowIso(this.ctx),
+          provider,
+          primaryModel,
+          d.temperature ?? (cur ? Number(cur.temperature) : 0.4),
+          d.routing ?? cur?.routing ?? 'auto',
+          simple,
+          complex,
+          now,
         ],
       ),
     );
     return this.getSettings(userId);
   }
 
-  async testConnection(userId: string) {
-    const provider = await this.provider(userId);
+  /** Desconecta uma IA (apaga modelo e chave dela). */
+  async deleteConnection(userId: string, provider: string) {
+    const id = parse(z.enum(PROVIDER_IDS), provider);
+    await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.ai_connections WHERE user_id = $1 AND provider = $2', [userId, id]));
+    return this.getSettings(userId);
+  }
+
+  async testConnection(userId: string, input?: unknown) {
+    const which = parse(testSchema, input ?? undefined)?.provider ?? (await this.row(userId))?.provider;
+    if (!which) throw new AppError(412, 'AI_NOT_CONFIGURED', 'Configure a IA em Ajustes → Assistente de IA (provedor e chave de API).');
+    const provider = await this.provider(userId, which);
     const started = Date.now();
     const res = await provider.chat({
       system: 'Você é um teste de conexão.',
@@ -140,54 +240,70 @@ export class AiService {
       tools: [],
       temperature: 0,
     });
-    return { ok: true, reply: res.text.slice(0, 200), latencyMs: Date.now() - started };
+    return { ok: true, provider: which, reply: res.text.slice(0, 200), latencyMs: Date.now() - started };
   }
 
   // ------------------------------------------------------------ chat
 
   async chat(userId: string, input: unknown) {
-    const { message, conversationId } = parse(chatSchema, input);
-    const provider = await this.provider(userId);
-    const settings = (await this.row(userId))!;
-    const convId = conversationId ?? await this.createConversation(userId, message);
+    const { message, conversationId, provider: picked, model: pickedModel } = parse(chatSchema, input);
+    const settings = await this.row(userId);
+    const conns = new Map((await this.connectionRows(userId)).filter((c) => this.isConfigured(userId, c)).map((c) => [c.provider, c]));
+    if (conns.size === 0) throw new AppError(412, 'AI_NOT_CONFIGURED', 'Configure a IA em Ajustes → Assistente de IA (provedor e chave de API).');
+    const convId = conversationId ?? (await this.createConversation(userId, message));
     if (conversationId) await this.conversationRow(userId, conversationId);
 
+    // "usa o Claude" sozinho: só troca a IA da conversa, sem chamar modelo.
+    const named = namedChoice(message);
+    if (named && isOnlySwitch(message)) {
+      const reply = this.switchReply(named, conns);
+      const pin = named.provider !== 'auto' && conns.has(named.provider) ? { provider: named.provider, model: named.model ?? conns.get(named.provider)!.model } : null;
+      await this.saveMessages(userId, convId, message, reply, [], null);
+      return { conversationId: convId, reply, actions: [], changedData: false, truncated: false, model: null, pin, pinChanged: true };
+    }
+
+    const choice = this.choose(message, settings, picked, pickedModel, named);
+    const attempts = this.attempts(choice, conns);
     const services = this.services();
-    const result = await runAgent({
-      provider,
-      system: await buildSystemPrompt(services, userId),
-      history: await this.history(convId),
-      userMessage: message,
-      tools: buildTools(services),
-      userId,
-      temperature: settings.temperature,
-    });
+    const system = await buildSystemPrompt(services, userId);
+    const history = await this.history(convId);
+    const tools = buildTools(services);
 
-    const now = nowIso(this.ctx);
-    await this.ctx.adb.asService((db) =>
-      db.run('INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions) VALUES ($1, $2, $3, $4, $5, NULL)', [randomUUID(), convId, userId, 'user', message]),
-    );
-    await this.ctx.adb.asService((db) =>
-      db.run('INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions) VALUES ($1, $2, $3, $4, $5, $6)', [
-        randomUUID(),
-        convId,
-        userId,
-        'assistant',
-        result.reply,
-        JSON.stringify(result.actions),
-      ]),
-    );
-    await this.ctx.adb.asService((db) =>
-      db.run('UPDATE planlifedrb.ai_conversations SET updated_at = $1 WHERE id = $2', [now, convId]),
-    );
-
-    return {
-      conversationId: convId,
-      reply: result.reply,
-      actions: result.actions,
-      changedData: result.actions.some((a) => a.ok && a.mutates),
-      truncated: result.truncated,
-    };
+    let lastError: unknown;
+    let failedNote = '';
+    for (const a of attempts) {
+      const c = conns.get(a.provider)!;
+      const model = a.model ?? c.model;
+      try {
+        const result = await runAgent({
+          provider: this.providerFactory({ provider: a.provider, model, apiKey: this.keyOf(userId, c), baseUrl: c.base_url }),
+          system,
+          history,
+          userMessage: message,
+          tools,
+          userId,
+          temperature: settings ? Number(settings.temperature) : 0.4,
+        });
+        const info = this.modelInfo(choice, a.provider, model, failedNote || a.note);
+        await this.saveMessages(userId, convId, message, result.reply, result.actions, info);
+        return {
+          conversationId: convId,
+          reply: result.reply,
+          actions: result.actions,
+          changedData: result.actions.some((x) => x.ok && x.mutates),
+          truncated: result.truncated,
+          model: info,
+          pin: picked && picked !== 'auto' ? { provider: picked, model } : named && named.provider !== 'auto' ? { provider: named.provider, model } : null,
+          pinChanged: !!named,
+        };
+      } catch (err) {
+        lastError = err;
+        // Só tenta outra IA quando esta falhou antes de executar qualquer ação (runAgent garante) e o erro é dela.
+        if (!(err instanceof AppError) || !/^AI_PROVIDER_/.test(err.code)) throw err;
+        failedNote = `O ${meta(a.provider).label} falhou (${err.message.slice(0, 120)}), então usei outra IA.`;
+      }
+    }
+    throw lastError;
   }
 
   async listConversations(userId: string) {
@@ -204,17 +320,30 @@ export class AiService {
   async getConversation(userId: string, id: string) {
     const c = await this.conversationRow(userId, id);
     const messages = await this.ctx.adb.asService((db) =>
-      db.all<{ id: string; role: 'user' | 'assistant'; content: string; actions: AgentAction[] | null; created_at: string }>(
-        'SELECT * FROM planlifedrb.ai_messages WHERE conversation_id = $1 ORDER BY created_at, id',
-        [id],
-      ),
+      db.all<{
+        id: string;
+        role: 'user' | 'assistant';
+        content: string;
+        actions: AgentAction[] | null;
+        provider: ProviderId | null;
+        model: string | null;
+        route_reason: string | null;
+        created_at: string;
+      }>('SELECT * FROM planlifedrb.ai_messages WHERE conversation_id = $1 ORDER BY created_at, id', [id]),
     );
     return {
       id: c.id,
       title: c.title,
       createdAt: c.created_at,
       updatedAt: c.updated_at,
-      messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content, actions: (m.actions ?? []) as AgentAction[], createdAt: m.created_at })),
+      messages: messages.map((m) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        actions: (m.actions ?? []) as AgentAction[],
+        model: m.provider && m.model ? { provider: m.provider, providerName: meta(m.provider).label, model: m.model, note: m.route_reason ?? '' } : null,
+        createdAt: m.created_at,
+      })),
     };
   }
 
@@ -223,16 +352,96 @@ export class AiService {
     await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.ai_conversations WHERE id = $1', [id]));
   }
 
+  // ------------------------------------------------------------ escolha da IA (ADR 0011)
+
+  /** Ordem de prioridade: seletor da conversa → nome na mensagem → IA fixa em Ajustes → tipo do pedido. */
+  private choose(message: string, s: SettingsRow | undefined, picked: string | undefined, pickedModel: string | undefined, named: ReturnType<typeof namedChoice>): Choice {
+    if (picked && picked !== 'auto') return { provider: picked as ProviderId, model: pickedModel, auto: false, tier: null, reason: 'você escolheu esta IA para a conversa' };
+    if (named && named.provider !== 'auto') return { provider: named.provider, model: named.model, auto: false, tier: null, reason: 'você pediu esta IA' };
+    if (s && s.routing !== 'auto') return { provider: s.routing, auto: false, tier: null, reason: 'é a IA fixa nos seus Ajustes' };
+    const c = classify(message);
+    const provider = c.tier === 'simples' ? (s?.simple_provider ?? 'gemini') : (s?.complex_provider ?? 'anthropic');
+    return { provider, auto: true, tier: c.tier, reason: c.reason };
+  }
+
+  /** IA escolhida primeiro; no automático, as outras conectadas entram como reserva. */
+  private attempts(choice: Choice, conns: Map<ProviderId, ConnectionRow>): { provider: ProviderId; model?: string; note: string }[] {
+    const out: { provider: ProviderId; model?: string; note: string }[] = [];
+    if (conns.has(choice.provider)) out.push({ provider: choice.provider, model: choice.model, note: '' });
+    const missing = conns.has(choice.provider) ? '' : `O ${meta(choice.provider).label} não está conectado, então usei outra IA. Conecte em Ajustes → Assistente de IA.`;
+    if (choice.auto || !conns.has(choice.provider)) {
+      // reserva: primeiro a IA do outro tipo de pedido, depois qualquer conectada
+      for (const id of [...conns.keys()].sort((a, b) => (a === 'anthropic' ? -1 : 0) - (b === 'anthropic' ? -1 : 0))) {
+        if (!out.some((x) => x.provider === id)) out.push({ provider: id, note: missing });
+      }
+    }
+    return out;
+  }
+
+  private modelInfo(choice: Choice, provider: ProviderId, model: string, extra: string): ModelInfo {
+    const name = meta(provider).label;
+    const other = provider === 'anthropic' ? 'o Gemini' : 'o Claude';
+    let note: string;
+    if (extra) note = `${extra} Respondi com o ${name} (${model}).`;
+    else if (choice.auto) note = `Usei o ${name} (${model}) porque ${choice.reason}. Se quiser, peça “usa ${other}” que eu troco.`;
+    else note = `Usei o ${name} (${model}) porque ${choice.reason}.`;
+    return { provider, providerName: name, model, auto: choice.auto && !extra, tier: choice.tier, reason: choice.reason, note };
+  }
+
+  private switchReply(named: NonNullable<ReturnType<typeof namedChoice>>, conns: Map<ProviderId, ConnectionRow>): string {
+    if (named.provider === 'auto') return 'Combinado: volto a escolher a IA sozinho, o Gemini para pedidos simples e o Claude para os mais complexos.';
+    const name = meta(named.provider).label;
+    const c = conns.get(named.provider);
+    if (!c) return `O ${name} ainda não está conectado. Cole a chave dele em Ajustes → Assistente de IA e me peça de novo.`;
+    return `Combinado: nesta conversa vou usar o ${name} (${named.model ?? c.model}) até você pedir outra IA ou o modo automático.`;
+  }
+
   // ------------------------------------------------------------ internos
 
-  private async provider(userId: string): Promise<LLMProvider> {
-    const r = await this.row(userId);
-    if (!r) throw new AppError(412, 'AI_NOT_CONFIGURED', 'Configure a IA em Configurações → IA (provedor e chave de API).');
-    const apiKey = r.api_key_enc ? this.decryptKey(userId, r.api_key_enc) : null;
-    if (AI_PROVIDERS.find((p) => p.id === r.provider)!.requiresApiKey && !apiKey) {
-      throw new AppError(412, 'AI_NOT_CONFIGURED', 'Informe a chave de API do provedor nas configurações de IA.');
+  private async provider(userId: string, id: ProviderId): Promise<LLMProvider> {
+    const c = await this.connectionRow(userId, id);
+    if (!c || !this.isConfigured(userId, c)) {
+      throw new AppError(412, 'AI_NOT_CONFIGURED', `Informe a chave de API do ${meta(id).label} em Ajustes → Assistente de IA.`);
     }
-    return this.providerFactory({ provider: r.provider, model: r.model, apiKey, baseUrl: r.base_url });
+    return this.providerFactory({ provider: id, model: c.model, apiKey: this.keyOf(userId, c), baseUrl: c.base_url });
+  }
+
+  private keyOf(userId: string, c: ConnectionRow): string | null {
+    return c.api_key_enc ? this.decryptKey(userId, c.api_key_enc) : null;
+  }
+
+  private isConfigured(_userId: string, c: ConnectionRow): boolean {
+    return !meta(c.provider).requiresApiKey || !!c.api_key_enc;
+  }
+
+  private connectionView(userId: string, c: ConnectionRow) {
+    const key = c.api_key_enc ? this.decryptKey(userId, c.api_key_enc) : null;
+    const m = meta(c.provider);
+    return {
+      provider: c.provider,
+      name: m.label,
+      model: c.model,
+      baseUrl: c.base_url,
+      free: m.free,
+      configured: !m.requiresApiKey || !!key,
+      hasApiKey: !!key,
+      apiKeyPreview: key ? `••••${key.slice(-4)}` : null,
+      updatedAt: c.updated_at,
+    };
+  }
+
+  private async saveMessages(userId: string, convId: string, message: string, reply: string, actions: AgentAction[], info: ModelInfo | null) {
+    const now = nowIso(this.ctx);
+    await this.ctx.adb.asService((db) =>
+      db.run('INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions) VALUES ($1, $2, $3, $4, $5, NULL)', [randomUUID(), convId, userId, 'user', message]),
+    );
+    await this.ctx.adb.asService((db) =>
+      db.run(
+        'INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions, provider, model, route_reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [randomUUID(), convId, userId, 'assistant', reply, JSON.stringify(actions), info?.provider ?? null, info?.model ?? null, info?.note ?? null],
+      ),
+    );
+    await this.ctx.adb.asService((db) => db.run('UPDATE planlifedrb.ai_conversations SET updated_at = $1 WHERE id = $2', [now, convId]));
   }
 
   /** Histórico em texto (ações viram um resumo curto para o modelo lembrar o que já fez). */
@@ -272,6 +481,18 @@ export class AiService {
     );
     if (!c) throw notFound('Conversa');
     return c;
+  }
+
+  private async connectionRows(userId: string): Promise<ConnectionRow[]> {
+    return this.ctx.adb.asService((db) =>
+      db.all<ConnectionRow>('SELECT * FROM planlifedrb.ai_connections WHERE user_id = $1 ORDER BY updated_at DESC, provider', [userId]),
+    );
+  }
+
+  private async connectionRow(userId: string, provider: ProviderId): Promise<ConnectionRow | undefined> {
+    return this.ctx.adb.asService((db) =>
+      db.get<ConnectionRow>('SELECT * FROM planlifedrb.ai_connections WHERE user_id = $1 AND provider = $2', [userId, provider]),
+    );
   }
 
   private async row(userId: string): Promise<SettingsRow | undefined> {

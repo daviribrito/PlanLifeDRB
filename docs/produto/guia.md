@@ -390,13 +390,33 @@ Converse em português e o assistente **faz** por você: cria eventos e planos d
 marca hábitos como feitos, lança gastos, cria metas e orçamentos, simula investimentos e responde sobre sua
 agenda e suas finanças.
 
-**Conectar uma IA (uma vez)**
+**Conectar as IAs (uma vez)**
 
-1. **Ajustes → Assistente de IA**.
-2. Escolha o provedor: **Google Gemini** ou um **compatível com OpenAI**.
-3. Cole a chave de API (o link para obter a chave aparece abaixo do campo) e, se quiser, escolha o modelo e a
-   criatividade.
-4. **Salvar** e depois **Testar conexão**.
+1. **Ajustes → Assistente de IA → IAs conectadas**.
+2. Em **Gemini** (tem uso gratuito), **Claude** ou **OpenAI**, toque em **Conectar**, cole a chave de API (o link
+   para obter a chave aparece abaixo do campo) e, se quiser, escolha o modelo.
+3. **Salvar** e depois **Testar**. Pode conectar mais de uma.
+
+**Qual IA responde**
+
+No modo **Automático** (padrão), o assistente olha o pedido antes de enviar:
+
+- **Pedidos simples** (criar, mover ou apagar um evento, marcar um hábito, lançar um gasto, consultar a agenda) vão
+  para o **Gemini**.
+- **Pedidos complexos** (plano de estudos, organizar a semana, análises, simulações, várias ações de uma vez) vão
+  para o **Claude**.
+
+Abaixo de cada resposta aparece qual IA respondeu e por quê. Para trocar na hora, diga ou escreva **"usa o Claude"**,
+**"muda pro Opus"** ou **"volta pro Gemini"**, ou escolha a IA no topo do painel; **"volta pro automático"** desfaz.
+Em Ajustes dá para escolher quem atende cada tipo de pedido ou fixar sempre a mesma IA. Se a IA escolhida falhar
+antes de fazer qualquer coisa (por exemplo, limite do plano gratuito), o assistente tenta outra conectada e avisa.
+
+**Falar com o assistente**
+
+Toque no **microfone** ao lado de Enviar e fale o pedido; o texto aparece enquanto você fala e é enviado quando você
+para. A resposta é lida em voz alta, começando por qual IA foi usada. O ícone de alto-falante no topo do painel liga
+ou desliga a leitura das respostas escritas. A voz usa o reconhecimento do próprio navegador (Chrome, Edge ou Safari;
+na primeira vez ele pede permissão para o microfone).
 
 **Usar**
 
@@ -425,7 +445,8 @@ conversas anteriores.
 - **Conta**: trocar a senha de login e **Sair**. Depois de 5 erros na senha atual em 15 minutos, a troca e o login
   ficam bloqueados por alguns minutos.
 <!-- flag: assistente_ia -->
-- **Assistente de IA**: provedor, modelo, chave e criatividade.
+- **Assistente de IA**: as IAs conectadas (modelo e chave de cada uma), qual IA responde cada tipo de pedido e a
+  criatividade.
 <!-- /flag -->
 - **Cofre de senhas**: prazo para avisar a troca de senhas. Além do prazo de troca, aqui você vê quantos códigos de
   recuperação restam e pode **gerar novos códigos** (se o Cofre estiver trancado, você destranca primeiro). Na

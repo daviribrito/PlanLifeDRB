@@ -330,23 +330,55 @@ export interface Dashboard {
   notifications: { unread: number; critical: number; latest: AppNotification[] };
 }
 
+export type AiProviderId = 'gemini' | 'openai' | 'anthropic';
+
+/** Uma IA conectada (chave e modelo são por provedor; ADR 0011). */
+export interface AiConnection {
+  provider: AiProviderId;
+  name: string;
+  model: string;
+  baseUrl: string | null;
+  free: boolean;
+  configured: boolean;
+  hasApiKey: boolean;
+  apiKeyPreview: string | null;
+}
+
 export interface AiSettings {
   configured: boolean;
-  provider: 'gemini' | 'openai' | null;
+  provider: AiProviderId | null;
   model: string | null;
   baseUrl: string | null;
   temperature: number;
   hasApiKey: boolean;
   apiKeyPreview: string | null;
+  /** 'auto' = escolhe a IA pelo tipo de pedido; um provedor = sempre esse */
+  routing: 'auto' | AiProviderId;
+  simpleProvider: AiProviderId;
+  complexProvider: AiProviderId;
+  connections: AiConnection[];
 }
 
 export interface AiProvider {
-  id: 'gemini' | 'openai';
+  id: AiProviderId;
   name: string;
+  label: string;
+  free: boolean;
   defaultModel: string;
   suggestedModels: string[];
   requiresApiKey: boolean;
   keyUrl: string;
+}
+
+/** Qual IA respondeu e por quê. */
+export interface AiModelInfo {
+  provider: AiProviderId;
+  providerName: string;
+  model: string;
+  auto?: boolean;
+  tier?: 'simples' | 'complexo' | null;
+  reason?: string;
+  note: string;
 }
 
 export interface AiAction {
@@ -363,6 +395,11 @@ export interface AiChatResponse {
   actions: AiAction[];
   changedData: boolean;
   truncated: boolean;
+  model: AiModelInfo | null;
+  /** IA fixada nesta conversa ("usa o Claude"); null = automático */
+  pin: { provider: AiProviderId; model: string } | null;
+  /** A mensagem trocou a IA da conversa (o painel atualiza o seletor) */
+  pinChanged: boolean;
 }
 
 export interface AiConversation {

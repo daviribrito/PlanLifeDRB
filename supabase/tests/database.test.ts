@@ -22,7 +22,7 @@ describe('Estrutura e permissões', () => {
     const schemas = await db.query<{ n: string }>(`select nspname as n from pg_namespace where nspname in ('ecossistema','planlifedrb') order by 1`);
     expect(schemas.rows.map((r) => r.n)).toEqual(['ecossistema', 'planlifedrb']);
     const t = await db.query<{ c: number }>(`select count(*)::int as c from pg_tables where schemaname = 'planlifedrb'`);
-    expect(t.rows[0]!.c).toBe(27);
+    expect(t.rows[0]!.c).toBe(28);
   });
 
   it(nome('DB-02'), async () => {
@@ -34,7 +34,7 @@ describe('Estrutura e permissões', () => {
     // vault_sessions e idempotency_keys são acessíveis apenas pela service_role —
     // REVOKE ALL from anon, authenticated + sem política é a proteção intencional.
     // api_keys e oauth_* (ADR 0010) também: chave e token só existem como hash e só a API mexe.
-    const serviceRoleOnly = new Set(['vault_sessions', 'idempotency_keys', 'rate_limits', 'api_keys', 'oauth_clients', 'oauth_codes', 'oauth_refresh_tokens']);
+    const serviceRoleOnly = new Set(['vault_sessions', 'idempotency_keys', 'rate_limits', 'api_keys', 'oauth_clients', 'oauth_codes', 'oauth_refresh_tokens', 'ai_connections']);
     // permissoes (ADR 0008): o usuário só lê as próprias linhas; conceder é só pela service role.
     const readOnly = new Set(['permissoes']);
     const tables = await db.query<{ tablename: string; rowsecurity: boolean }>(`select tablename, rowsecurity from pg_tables where schemaname = 'planlifedrb'`);

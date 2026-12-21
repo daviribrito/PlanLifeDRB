@@ -1742,3 +1742,67 @@ input[type='range'] { width: 100%; accent-color: var(--tint); }
   .next-meta .kind { display: none; }
 }
 .gc-meta { display: flex; align-items: center; gap: 6px; }
+
+/* ---- assistente: voz e escolha de IA (ADR 0011) ---- */
+.ai-input .mic {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.ai-input .mic:hover:not(:disabled) { background: var(--fill-2, var(--fill)); color: var(--label); }
+.ai-input .mic:disabled { opacity: 0.35; cursor: default; }
+.ai-input .mic.on {
+  background: var(--c-red-ring, #e5484d);
+  color: #fff;
+  animation: mic-pulse 1.4s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-red-ring, #e5484d) 45%, transparent); }
+  50% { box-shadow: 0 0 0 8px transparent; }
+}
+.ai-pick { display: inline-flex; align-items: center; gap: 4px; }
+.ai-pick select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  max-width: 200px;
+}
+.ai-model-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 6px;
+  font-size: var(--t-caption2);
+  color: var(--label-3);
+}
+.ai-model-note svg { flex-shrink: 0; }
+.link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--tint-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-btn:hover { text-decoration: underline; }
+.ai-sub { font-size: var(--t-subhead, 15px); font-weight: 700; margin: var(--s-4) 0 var(--s-2); }
+.ai-conns { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: 8px; }
+.ai-conn { padding: 10px 12px; border-radius: var(--r-md); background: var(--fill); }
+.ai-conn .pill { margin-left: 6px; }
+.ai-conn .form { margin-top: var(--s-3); }
+.ai-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+@media (max-width: 560px) { .ai-pair { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .ai-input .mic.on { animation: none; } }

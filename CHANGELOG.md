@@ -16,6 +16,10 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Menu lateral ou superior** (aguardando QA; MINOR, só front). No computador aparecia o dock à esquerda e as abas
+  no topo ao mesmo tempo. Agora aparece um por vez, escolhido em **Ajustes → Aparência → Menu** (padrão: lateral).
+  Com o menu superior, o sino de Avisos e o botão de tema vão para a barra de cima. Fica salvo no aparelho; no
+  celular a barra do rodapé não muda.
 - **Assistente: várias IAs, escolha automática e conversa por voz** (ADR 0011; aguardando QA; MINOR, rota nova
   `DELETE /api/ai/connections/:provider`, campos novos em `/api/ai/settings` e `/api/ai/chat`; tabela nova
   `ai_connections`). Em **Ajustes → Assistente de IA** dá para conectar Gemini, Claude e OpenAI ao mesmo tempo. No

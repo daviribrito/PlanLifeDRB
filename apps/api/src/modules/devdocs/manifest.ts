@@ -89,9 +89,9 @@ export const SCREENS: DocScreen[] = [
     frame: 'page',
     summary: 'Barra do topo (marca, abas, avatar) e o dock/barra de abas com o contador de avisos.',
     fields: [
-      { id: 'topbar', label: 'Barra superior', kind: 'nav', what: 'Marca, abas e avatar com as iniciais do usuário.', api: { method: 'GET', path: '/api/auth/me' }, code: [tela(W('components/Shell.tsx'), 'export function TopBar', 28), rota('auth/auth.routes.ts', "app.get('/me'", 3), servico('auth/auth.service.ts', 'async getProfile(')] },
-      { id: 'abas', label: 'Abas', kind: 'nav', what: 'Links das páginas principais; o item ativo segue a rota.', code: [tela(W('components/Shell.tsx'), 'function PillTabs', 24), apoio(W('components/nav.ts'), 'export', 20)] },
-      { id: 'dock', label: 'Dock / barra de abas', kind: 'nav', what: 'Navegação fixa; no celular vira barra inferior com o menu "Mais".', code: [tela(W('components/Dock.tsx'), 'export function Dock', 26), tela(W('components/Dock.tsx'), 'function TabBar', 28)] },
+      { id: 'topbar', label: 'Barra superior', kind: 'nav', what: 'Marca e avatar com as iniciais do usuário; com o menu superior, também as abas, o sino e o tema.', api: { method: 'GET', path: '/api/auth/me' }, code: [tela(W('components/Shell.tsx'), 'export function TopBar', 31), tela(W('components/Shell.tsx'), 'function TopActions', 20), rota('auth/auth.routes.ts', "app.get('/me'", 3), servico('auth/auth.service.ts', 'async getProfile(')] },
+      { id: 'abas', label: 'Abas', kind: 'nav', what: 'Links das páginas principais; o item ativo segue a rota. Só aparecem com o menu superior (Ajustes).', code: [tela(W('components/Shell.tsx'), 'function PillTabs', 24), apoio(W('components/nav.ts'), 'export', 20)] },
+      { id: 'dock', label: 'Dock / barra de abas', kind: 'nav', what: 'Navegação fixa; no computador só aparece com o menu lateral (padrão). No celular vira barra inferior com o menu "Mais".', code: [tela(W('components/Dock.tsx'), 'export function Dock', 26), tela(W('components/Dock.tsx'), 'function TabBar', 28)] },
       {
         id: 'contador',
         label: 'Contador de avisos',
@@ -313,6 +313,7 @@ export const SCREENS: DocScreen[] = [
     fields: [
       { id: 'perfil', label: 'Nome, e-mail e fuso', kind: 'input', what: 'O fuso define o que é "hoje" na agenda e nos avisos.', api: { method: 'PATCH', path: '/api/auth/me' }, code: [tela(SETTINGS, 'function ProfileSection(', 40), rota('auth/auth.routes.ts', "app.patch('/me'", 3), servico('auth/auth.service.ts', 'async updateProfile(')] },
       { id: 'aparencia', label: 'Tema e paleta', kind: 'select', what: 'Fica salvo no aparelho (localStorage).', code: [tela(SETTINGS, 'function AppearanceSection(', 46), apoio(W('lib/theme.ts'), 'export function setPalette', 10)] },
+      { id: 'menu', label: 'Menu lateral ou superior', kind: 'select', what: 'No computador mostra só o dock ou só as abas no topo. Fica salvo no aparelho (localStorage).', code: [tela(SETTINGS, '<span>Menu</span>', 3), apoio(W('lib/nav-layout.ts'), 'export function setNavLayout', 9)] },
       { id: 'conta', label: 'Trocar senha / Sair', kind: 'button', what: 'Senha trocada no Supabase; sair limpa o token.', code: [tela(SETTINGS, 'function AccountSection(', 44)] },
       { id: 'provedor', label: 'IAs conectadas', kind: 'list', what: 'Gemini, Claude e compatível com OpenAI: cada IA com o seu modelo e a sua chave (ADR 0011); o modelo padrão vem da API.', api: { method: 'GET', path: '/api/ai/providers' }, code: [tela(SETTINGS, 'function AiConnectionRow(', 30), rota('ai/ai.routes.ts', "app.get('/providers'", 2), servico('ai/ai.service.ts', 'export const AI_PROVIDERS', 40)] },
       { id: 'escolha', label: 'Qual IA responde', kind: 'select', what: 'Automático (simples → Gemini, complexos → Claude, configurável) ou sempre a mesma IA.', api: { method: 'PUT', path: '/api/ai/settings' }, code: [tela(SETTINGS, '<span>Escolha</span>', 14), servico('ai/ai.service.ts', 'private choose(', 10), apoio(A('modules/ai/router.ts'), 'export function classify', 16)] },

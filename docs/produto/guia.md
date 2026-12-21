@@ -30,10 +30,13 @@ dúvidas mais comuns.
 
 **Navegar**
 
-- **No computador**: a barra escura à esquerda (o *dock*) leva a **Início**, **Rotina**, **Hábitos**, **Finanças**,
-  **Cofre**, **Avisos** e **Ajustes**; passe o mouse sobre um ícone para ver o nome. Um ponto ao lado do sino indica
-  avisos não lidos. No topo, as **abas** levam às mesmas áreas; em telas menores aparecem três abas e o resto fica em
-  **Mais**. O número numa aba mostra o que está pendente (hábitos que faltam hoje, senhas para trocar).
+- **No computador**: aparece um menu por vez, e você escolhe qual em **Ajustes → Aparência → Menu**.
+  - **Lateral** (padrão): a barra escura à esquerda (o *dock*) leva a **Início**, **Rotina**, **Hábitos**,
+    **Finanças**, **Cofre**, **Avisos** e **Ajustes**; passe o mouse sobre um ícone para ver o nome. Um ponto ao lado
+    do sino indica avisos não lidos.
+  - **Superior**: as **abas** no topo levam às mesmas áreas; em telas menores aparecem três abas e o resto fica em
+    **Mais**. O número numa aba mostra o que está pendente (hábitos que faltam hoje, senhas para trocar). O sino de
+    **Avisos** e o botão de tema ficam ao lado do círculo com suas iniciais.
 - **No celular**: a barra escura no rodapé tem **Início**, **Rotina**, **Hábitos**, **Finanças** e **Mais**. Em
   **Mais** ficam **Cofre**, **Avisos** (com o número de não lidos), **Ajustes**, **Guia de uso**, **Versão do sistema**
   e a troca de tema.
@@ -121,7 +124,8 @@ Cartões:
 
 **Como fazer**
 
-- Trocar entre tema claro e escuro rapidamente: botão de sol/lua no fim do dock (no celular, em **Mais**).
+- Trocar entre tema claro e escuro rapidamente: botão de sol/lua no fim do dock, ou ao lado das suas iniciais com o
+  menu superior (no celular, em **Mais**).
 - Ir para seus ajustes: toque no círculo com suas iniciais, no canto superior direito.
 
 <!-- anim: anéis da meta da semana preenchendo ao carregar -->
@@ -442,6 +446,8 @@ conversas anteriores.
 - **Aparência**: tema **Sistema**, **Claro** ou **Escuro**, e a **paleta** de cores: **Mono** (preto e branco,
   padrão), **Pastel**, **Ocean** ou **Sage**. A paleta muda o acento, o fundo e os cartões do topo do Início; as
   cores de alerta e de cada área (como o laranja do Cofre) continuam as mesmas.
+  Em **Menu**, escolha **Lateral** (o dock à esquerda) ou **Superior** (abas no topo) para o computador; no celular a
+  barra do rodapé não muda.
 - **Conta**: trocar a senha de login e **Sair**. Depois de 5 erros na senha atual em 15 minutos, a troca e o login
   ficam bloqueados por alguns minutos.
 <!-- flag: assistente_ia -->
@@ -571,7 +577,8 @@ navegador. Entrando em outro computador ou no celular, o Início aparece do mesm
 
 ### E o tema escuro e a paleta, também acompanham a conta?
 
-Não. O tema (Sistema, Claro ou Escuro) e a paleta (Mono, Pastel, Ocean ou Sage) ficam salvos **em cada aparelho**,
+Não. O tema (Sistema, Claro ou Escuro), a paleta (Mono, Pastel, Ocean ou Sage) e o menu (Lateral ou Superior) ficam
+salvos **em cada aparelho**,
 para você poder usar escuro no celular e claro no computador, por exemplo.
 
 ### Por que um aviso chegou no horário errado?

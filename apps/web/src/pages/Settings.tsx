@@ -13,6 +13,7 @@ import { RegenerateCodesSheet } from '../components/vault/RegenerateCodesSheet';
 import { ResetVaultSheet } from '../components/vault/ResetVaultSheet';
 import type { VaultNavState } from '../components/vault/vault-state';
 import { canViewCodeDocs } from '../lib/docs-access';
+import { NAV_LAYOUTS, useNavLayout } from '../lib/nav-layout';
 import { PALETTES, usePalette, useTheme } from '../lib/theme';
 import { FRONT_INFO, useFlag } from '../lib/useAppInfo';
 import { RECOVERY_CODE_COUNT } from '../lib/vault-recovery';
@@ -111,6 +112,7 @@ function ProfileSection() {
 function AppearanceSection() {
   const { theme, set, setSystem, isSystem } = useTheme();
   const [palette, setPalette] = usePalette();
+  const [nav, setNav] = useNavLayout();
   // O tema também muda pelo botão do dock: o modo exibido acompanha (exceto "Sistema", escolha explícita).
   const [system, setSystemMode] = useState(isSystem());
   const mode: 'system' | 'light' | 'dark' = system && isSystem() ? 'system' : theme;
@@ -132,6 +134,16 @@ function AppearanceSection() {
             { value: 'dark', label: 'Escuro' },
           ]}
         />
+      </div>
+      <div className="settings-row nav-picker">
+        <div className="spread">
+          <span>Menu</span>
+          <Segmented label="Menu" value={nav} onChange={setNav} options={NAV_LAYOUTS} />
+        </div>
+        <p className="hint">
+          No computador aparece só o menu escolhido: lateral (à esquerda) ou superior (abas no topo). No celular a barra do rodapé
+          continua igual. Fica salvo neste aparelho.
+        </p>
       </div>
       <fieldset className="settings-row palette-picker">
         <legend>Paleta</legend>

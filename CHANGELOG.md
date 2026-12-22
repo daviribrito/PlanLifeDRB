@@ -144,6 +144,10 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Assistente: pergunta por qual IA em vez de trocar sozinho** (aguardando QA; PATCH, campo novo `aiChoice` em
+  `/api/ai/chat`). Uma frase como "o que tenho no Google Agenda?" trocava a conversa para o Gemini. Agora, quando o
+  pedido cita uma IA (Google, Gemini, Claude, Opus, Sonnet, Haiku, OpenAI…), o assistente pergunta por qual IA fazer,
+  com botões; a resposta, tocada, digitada ou falada, executa o pedido nela. "Usa o Claude" sozinho continua trocando na hora.
 - **Início não mostrava plano que ainda vai começar** (aguardando QA; PATCH). O card só listava planos com a data de
   hoje dentro do período; um plano criado hoje com a 1ª sessão amanhã sumia. Agora aparece como "a começar", e os em
   andamento mostram sessões feitas/total. O detalhe de um plano com mais de 366 dias também não dá mais erro.

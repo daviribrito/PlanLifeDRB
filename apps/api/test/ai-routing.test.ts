@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FetchFn } from '../src/context.js';
-import { classify, isOnlySwitch, namedChoice } from '../src/modules/ai/router.js';
+import { aiMention, choiceOnly, classify, isOnlySwitch, namedChoice } from '../src/modules/ai/router.js';
 import { createTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
@@ -71,6 +71,23 @@ describe('IA: classificação do pedido', () => {
     expect(isOnlySwitch('usa o Claude')).toBe(true);
     expect(isOnlySwitch('muda pro Opus, por favor')).toBe(true);
     expect(isOnlySwitch('usa o Claude e cria um evento amanhã às 10h')).toBe(false);
+  });
+});
+
+describe('nome de IA na frase: escolha pura × citação no meio do pedido', () => {
+  it('apelidos levam à IA certa; Opus, Sonnet e Haiku escolhem o modelo do Claude', () => {
+    expect(aiMention('faz isso com o Sonnet')).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-5-5', word: 'Sonnet' });
+    expect(aiMention('queria saber no Google como fazer a região online')).toMatchObject({ provider: 'gemini', word: 'Google' });
+    expect(aiMention('cria um evento amanhã às 10h')).toBeNull();
+  });
+
+  it('só é escolha quando não sobra pedido além do nome da IA', () => {
+    expect(choiceOnly('pelo Gemini')).toEqual({ provider: 'gemini' });
+    expect(choiceOnly('Sim, pelo Claude')).toEqual({ provider: 'anthropic' });
+    expect(choiceOnly('no automático')).toEqual({ provider: 'auto' });
+    expect(choiceOnly('pesquisa no Google')).toBeNull();
+    expect(choiceOnly('o que tenho no Google Agenda hoje?')).toBeNull();
+    expect(isOnlySwitch('queria saber no Google como fazer a região online')).toBe(false);
   });
 });
 
@@ -183,6 +200,54 @@ describe('IA: escolha automática entre Gemini e Claude', () => {
     expect(body.model.provider).toBe('anthropic');
     expect(body.model.note).toContain('O Gemini falhou');
     expect(body.model.note).toContain('Quota exceeded');
+  });
+
+  it('pedido que cita uma IA não troca sozinho: pergunta por qual IA e, com a resposta, executa o pedido nela', async () => {
+    const { fn, calls } = hostFetch({ anthropic: [{ body: claudeMsg([{ type: 'text', text: 'Para fazer isso online, siga estes passos…' }]) }] });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    await connect('anthropic', 'sk-ant-test-key-9876');
+
+    const ask = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'queria saber no Google como fazer a região online' } })).json();
+    expect(calls).toHaveLength(0);
+    expect(ask.reply).toContain('Você citou Google');
+    expect(ask.reply).toContain('pelo Gemini');
+    expect(ask.reply).toContain('pelo Claude');
+    expect(ask.aiChoice.options.map((o: { label: string }) => o.label)).toEqual(['Gemini', 'Claude', 'Automático']);
+    expect(ask.pin).toBeNull();
+    expect(ask.pinChanged).toBe(false);
+
+    const done = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'pelo Claude', conversationId: ask.conversationId } })).json();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toContain('anthropic.com');
+    const sent = calls[0]!.body.messages;
+    expect(sent[sent.length - 1]).toMatchObject({ role: 'user', content: 'queria saber no Google como fazer a região online' });
+    expect(done.reply).toContain('siga estes passos');
+    expect(done.model).toMatchObject({ provider: 'anthropic', auto: false });
+    expect(done.model.note).toContain('você escolheu esta IA para este pedido');
+    expect(done.pin).toBeNull(); // vale para este pedido, não fixa a conversa
+  });
+
+  it('"no automático" como resposta usa a escolha pelo tipo do pedido', async () => {
+    const { fn, calls } = hostFetch({ gemini: [{ body: geminiText('Amanhã você tem 1 evento.') }] });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    await connect('anthropic', 'sk-ant-test-key-9876');
+    const ask = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'o que tenho no Google Agenda amanhã?' } })).json();
+    expect(ask.aiChoice).toBeTruthy();
+    const done = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'no automático', conversationId: ask.conversationId } })).json();
+    expect(calls[0]!.url).toContain('generativelanguage');
+    expect(done.model).toMatchObject({ provider: 'gemini', auto: true, tier: 'simples' });
+  });
+
+  it('conversa já fixada na IA citada: não pergunta', async () => {
+    const { fn, calls } = hostFetch({ gemini: [{ body: geminiText('Feito.') }] });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    await connect('anthropic', 'sk-ant-test-key-9876');
+    const body = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'cria no Google Agenda um evento amanhã às 9h', provider: 'gemini', model: 'gemini-3.5-flash-lite' } })).json();
+    expect(calls).toHaveLength(1);
+    expect(body.aiChoice).toBeNull();
   });
 
   it('IA fixa em Ajustes ignora o tipo do pedido; desconectar remove a conexão', async () => {

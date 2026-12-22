@@ -25,7 +25,7 @@ import {
   perDayCounts,
   previousMonth,
   topSlices,
-  weekPace,
+  habitsPace,
 } from '../lib/home-calc';
 import { NEW_WIDGETS_V2, showWidget } from '../lib/home-widgets';
 import { useFlag } from '../lib/useAppInfo';
@@ -81,7 +81,7 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
   const todayCount = d.routine.today.length;
   const agendaDelta = countDelta(todayCount, perDay?.[5]);
 
-  const pace = weekPace(today);
+  const pace = habitsPace(wp.habits, today);
   const habitsDelta = paceDelta(habitsPct, pace, habitsTarget);
 
   const prevMonth = previousMonth(cashflow.data, d.finance.month.month);
@@ -567,7 +567,7 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
           tone={2}
           index={1}
           label="Hábitos na semana"
-          info={`Check-ins feitos ÷ meta da semana. "No ritmo" compara com a fração da semana já passada (${pace}% até hoje).`}
+          info={`Check-ins feitos ÷ meta da semana. "No ritmo" compara com o esperado até hoje, contando só os dias programados de cada hábito (${pace}%).`}
           value={habitsTarget ? <CountUp value={habitsPct} format={(n) => `${Math.round(n)}%`} /> : '—'}
           caption={habitsTarget ? `hoje ${d.habits.done} de ${d.habits.total}` : 'nenhum hábito com meta'}
           delta={habitsDelta}

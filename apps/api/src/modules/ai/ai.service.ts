@@ -293,8 +293,7 @@ export class AiService {
           changedData: result.actions.some((x) => x.ok && x.mutates),
           truncated: result.truncated,
           model: info,
-          pin: picked && picked !== 'auto' ? { provider: picked, model } : named && named.provider !== 'auto' ? { provider: named.provider, model } : null,
-          pinChanged: !!named,
+          ...this.pinAfter(a.provider, model, picked, named),
         };
       } catch (err) {
         lastError = err;
@@ -376,6 +375,19 @@ export class AiService {
       }
     }
     return out;
+  }
+
+  /**
+   * IA fixada na conversa depois da resposta. Só fixa a IA que de fato respondeu, com o modelo dela: se a IA
+   * pedida não estava conectada e outra respondeu, nada muda (antes fixava a pedida com o modelo da outra).
+   */
+  private pinAfter(answered: ProviderId, model: string, picked: string | undefined, named: ReturnType<typeof namedChoice>) {
+    if (named && named.provider !== 'auto') {
+      const ok = named.provider === answered;
+      return { pin: ok ? { provider: answered, model } : null, pinChanged: ok };
+    }
+    if (named) return { pin: null, pinChanged: true }; // "volta pro automático"
+    return { pin: picked && picked !== 'auto' && picked === answered ? { provider: answered, model } : null, pinChanged: false };
   }
 
   private modelInfo(choice: Choice, provider: ProviderId, model: string, extra: string): ModelInfo {

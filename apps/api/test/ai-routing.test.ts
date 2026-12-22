@@ -185,6 +185,21 @@ describe('IA: escolha automática entre Gemini e Claude', () => {
     expect(body.model.note).toContain('Quota exceeded');
   });
 
+  it('as duas IAs falham: o erro mostrado é o da primeira, citando o da reserva', async () => {
+    const { fn } = hostFetch({
+      gemini: [{ status: 429, body: { error: { message: 'Quota exceeded' } } }],
+      anthropic: [{ status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'credit balance is too low' } } }],
+    });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    await connect('anthropic', 'sk-ant-test-key-9876');
+    const res = await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'o que tenho amanhã?' } });
+    const msg: string = res.json().error.message;
+    expect(msg.indexOf('Quota exceeded')).toBeGreaterThanOrEqual(0);
+    expect(msg).toContain('A reserva também falhou');
+    expect(msg.indexOf('Quota exceeded')).toBeLessThan(msg.indexOf('credit balance is too low'));
+  });
+
   it('IA fixa em Ajustes ignora o tipo do pedido; desconectar remove a conexão', async () => {
     const { fn, calls } = hostFetch({ anthropic: [{ body: claudeMsg([{ type: 'text', text: 'Feito.' }]) }] });
     t = await createTestApp({ fetch: fn });

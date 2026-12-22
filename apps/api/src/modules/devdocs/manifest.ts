@@ -346,6 +346,7 @@ export const SCREENS: DocScreen[] = [
         api: { method: 'POST', path: '/api/ai/chat' },
         code: [tela(AI, 'async function send', 26), rota('ai/ai.routes.ts', "gated.post('/chat'", 2), servico('ai/ai.service.ts', 'async chat(', 70), apoio(A('modules/ai/agent.ts'), 'export async function runAgent', 50)],
       },
+      { id: 'erro', label: 'Erro quando as IAs falham', kind: 'text', what: 'Se todas as IAs falham, mostra o erro da primeira (a escolhida para o pedido) e cita o da reserva.', code: [servico('ai/ai.service.ts', 'export function allFailed(', 6)] },
       { id: 'acoes', label: 'Ações executadas', kind: 'list', what: 'Cada ferramenta que a IA rodou (criar evento, hábito, lançamento…), com ok ou erro.', code: [tela(AI, 'className="ai-actions"', 12), apoio(A('modules/ai/tools.ts'), 'export function buildTools', 30), apoio(A('modules/ai/tools.ts'), 'export async function executeTool', 16)] },
       { id: 'enviar', label: 'Enviar', kind: 'button', what: 'Mesmo efeito do Enter.', code: [tela(AI, 'aria-label="Enviar"', 3)] },
     ],

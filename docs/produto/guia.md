@@ -549,7 +549,7 @@ acabou de criar"), ou altere direto na Rotina, em Hábitos ou em Finanças.
 Ainda não há um provedor configurado. Vá em **Ajustes → Assistente de IA**, cole a chave e toque em **Salvar**.
 Use **Testar conexão** para confirmar.
 
-### Quem cria as perguntas do dia de estudo?
+### Qual IA do assistente cria as perguntas do dia de estudo?
 
 A IA de **pedidos complexos** escolhida em Ajustes (o Claude, no padrão) ou a IA fixa, se você fixou uma. Se ela
 falhar, o app tenta outra IA conectada e avisa embaixo das perguntas. Sem nenhuma IA conectada, aparece o aviso para

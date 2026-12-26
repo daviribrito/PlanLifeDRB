@@ -110,9 +110,9 @@ describe('marcadores de flag', () => {
     });
 
     it('some o FAQ do assistente e entra o texto alternativo', () => {
-      expect(faq(on).filter((q) => /assistente/i.test(q))).toHaveLength(4);
+      expect(faq(on).filter((q) => /assistente/i.test(q))).toHaveLength(5);
       expect(faq(off).filter((q) => /assistente/i.test(q))).toHaveLength(0);
-      expect(faq(off).length).toBe(faq(on).length - 4);
+      expect(faq(off).length).toBe(faq(on).length - 5);
       const atalhos = (d: typeof on) => d.sections.find((s) => s.id === 'atalhos')!.blocks.find((b) => b.t === 'table') as Extract<Block, { t: 'table' }>;
       expect(atalhos(off).rows.map((r) => JSON.stringify(r))).toEqual(expect.arrayContaining([expect.stringContaining('Fecha a janela aberta')]));
       expect(atalhos(off).rows).toHaveLength(atalhos(on).rows.length - 3);

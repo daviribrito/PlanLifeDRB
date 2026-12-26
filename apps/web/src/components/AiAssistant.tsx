@@ -173,6 +173,7 @@ export function AiAssistant() {
   async function loadConversation(id: string) {
     const c = await api<{ id: string; messages: { role: 'user' | 'assistant'; content: string; actions: AiAction[]; model: AiModelInfo | null }[] }>(`/ai/conversations/${id}`);
     setConversationId(c.id);
+    setPin(null); // a IA fixada era da conversa anterior; a reaberta começa no automático
     setMsgs(c.messages.map((m) => ({ role: m.role, content: m.content, actions: m.actions?.filter((a) => a.mutates || !a.ok), model: m.model })));
     setShowHistory(false);
   }

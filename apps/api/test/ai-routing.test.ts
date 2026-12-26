@@ -228,6 +228,16 @@ describe('IA: escolha automática entre Gemini e Claude', () => {
     expect(msg.indexOf('Quota exceeded')).toBeLessThan(msg.indexOf('credit balance is too low'));
   });
 
+  it('"usa o Claude e ..." com o Claude desconectado: outra IA responde e a conversa não fica presa com o modelo errado', async () => {
+    const { fn } = hostFetch({ gemini: [{ body: geminiText('Você não tem nada amanhã.') }] });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    const body = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'usa o Claude e me diz o que tenho amanhã' } })).json();
+    expect(body.model.provider).toBe('gemini');
+    expect(body.pin).toBeNull();
+    expect(body.pinChanged).toBe(false);
+  });
+
   it('IA fixa em Ajustes ignora o tipo do pedido; desconectar remove a conexão', async () => {
     const { fn, calls } = hostFetch({ anthropic: [{ body: claudeMsg([{ type: 'text', text: 'Feito.' }]) }] });
     t = await createTestApp({ fetch: fn });

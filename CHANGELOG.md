@@ -150,6 +150,8 @@ Próximo corte previsto: **0.2.0**.
 - **Assistente: erro da IA certa** (aguardando QA; PATCH). Quando todas as IAs falhavam, aparecia só o erro da
   última (por exemplo "Claude sem crédito" quando quem falhou primeiro foi o Gemini). Agora aparece o da primeira,
   citando o da reserva.
+- **Assistente: IA fixada com o modelo certo** (aguardando QA; PATCH). "Usa o Claude e ..." com o Claude
+  desconectado fixava a conversa no Claude com o modelo do Gemini. Agora só fica fixada a IA que de fato respondeu.
 - **Início não mostrava plano que ainda vai começar** (aguardando QA; PATCH). O card só listava planos com a data de
   hoje dentro do período; um plano criado hoje com a 1ª sessão amanhã sumia. Agora aparece como "a começar", e os em
   andamento mostram sessões feitas/total. O detalhe de um plano com mais de 366 dias também não dá mais erro.

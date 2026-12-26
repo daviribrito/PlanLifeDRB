@@ -412,6 +412,8 @@ No modo **Automático** (padrão), o assistente olha o pedido antes de enviar:
 
 Abaixo de cada resposta aparece qual IA respondeu e por quê. Para trocar na hora, diga ou escreva **"usa o Claude"**,
 **"muda pro Opus"** ou **"volta pro Gemini"**, ou escolha a IA no topo do painel; **"volta pro automático"** desfaz.
+Se o pedido citar uma IA no meio da frase (por exemplo, "queria saber no Google como…"), o assistente não troca
+sozinho: pergunta por qual IA fazer, com botões, e você responde tocando, escrevendo ou falando ("pelo Claude").
 Em Ajustes dá para escolher quem atende cada tipo de pedido ou fixar sempre a mesma IA. Se a IA escolhida falhar
 antes de fazer qualquer coisa (por exemplo, limite do plano gratuito), o assistente tenta outra conectada e avisa.
 

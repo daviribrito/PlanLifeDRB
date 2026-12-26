@@ -11,7 +11,7 @@ import { GeminiProvider } from './providers/gemini.js';
 import { OpenAICompatibleProvider } from './providers/openai.js';
 import type { ChatMessage, LLMProvider } from './providers/types.js';
 import { buildSystemPrompt, buildTools } from './tools.js';
-import { classify, isOnlySwitch, namedChoice, type ProviderId, type Tier } from './router.js';
+import { aiMention, type AiMention, choiceOnly, classify, type NamedChoice, type ProviderId, type Tier } from './router.js';
 
 export const AI_PROVIDERS = [
   {
@@ -119,6 +119,30 @@ interface Choice {
 
 /** Quantas mensagens anteriores entram como contexto. */
 const HISTORY_LIMIT = 20;
+
+/**
+ * Prazo do pedido inteiro (todas as IAs juntas): depois dele não começa outra chamada a modelo nenhum.
+ * Com o limite de 25 s por chamada (providers/http.ts), a resposta sai antes dos 60 s da função na Vercel,
+ * mesmo quando a primeira IA demora e falha e a reserva entra.
+ */
+export const REQUEST_BUDGET_MS = 30_000;
+
+/**
+ * Todas as IAs falharam: mostra o erro da primeira (a que o pedido escolheu), que é o que a pessoa precisa
+ * resolver, e cita o da reserva. Antes aparecia só o da última, por exemplo "Claude sem crédito" quando quem
+ * tinha falhado era o Gemini.
+ */
+export function allFailed(first: AppError | undefined, last: unknown): unknown {
+  if (!first || first === last) return last;
+  const reserve = last instanceof Error ? last.message.slice(0, 160) : String(last);
+  return new AppError(first.statusCode, first.code, `${first.message} A reserva também falhou: ${reserve}`);
+}
+
+/** Marca (em route_reason) da resposta que perguntou por qual IA fazer o pedido; a próxima escolha o executa. */
+export const AI_CHOICE_PENDING = 'ai_choice_pending';
+
+/** Respostas prontas para a pergunta "por qual IA?" (botões do painel; também valem digitadas ou faladas). */
+const CHOICE_ANSWER: Record<ProviderId, string> = { gemini: 'pelo Gemini', anthropic: 'pelo Claude', openai: 'pela OpenAI' };
 
 export type ProviderFactory = (s: { provider: ProviderId; model: string; apiKey: string | null; baseUrl: string | null }) => LLMProvider;
 
@@ -253,39 +277,85 @@ export class AiService {
     const convId = conversationId ?? (await this.createConversation(userId, message));
     if (conversationId) await this.conversationRow(userId, conversationId);
 
-    // "usa o Claude" sozinho: só troca a IA da conversa, sem chamar modelo.
-    const named = namedChoice(message);
-    if (named && isOnlySwitch(message)) {
+    // Só a escolha ("usa o Claude", "pelo Gemini", "no automático"), sem pedido junto.
+    const named = choiceOnly(message);
+    if (named) {
+      // Resposta à pergunta "por qual IA?": executa o pedido que ficou esperando, com a IA escolhida.
+      const pending = conversationId ? await this.pendingAiQuestion(convId) : null;
+      if (pending) {
+        const choice: Choice =
+          named.provider === 'auto'
+            ? this.choose(pending, settings, undefined, undefined)
+            : { provider: named.provider, model: named.model, auto: false, tier: null, reason: 'você escolheu esta IA para este pedido' };
+        return this.run(userId, convId, { agentMessage: pending, savedMessage: message, choice, conns, settings, dropFromHistory: 2, picked: undefined });
+      }
       const reply = this.switchReply(named, conns);
       const pin = named.provider !== 'auto' && conns.has(named.provider) ? { provider: named.provider, model: named.model ?? conns.get(named.provider)!.model } : null;
       await this.saveMessages(userId, convId, message, reply, [], null);
-      return { conversationId: convId, reply, actions: [], changedData: false, truncated: false, model: null, pin, pinChanged: true };
+      return { conversationId: convId, reply, actions: [], changedData: false, truncated: false, model: null, pin, pinChanged: true, aiChoice: null };
     }
 
-    const choice = this.choose(message, settings, picked, pickedModel, named);
+    // A frase cita uma IA no meio de um pedido ("queria saber no Google como…", "usa o Claude e marca…"): não troca
+    // sozinho; pergunta por qual IA fazer. Se a conversa já está fixada nessa mesma IA, não há o que perguntar.
+    const mention = aiMention(message);
+    if (mention && !(picked && picked !== 'auto' && picked === mention.provider)) {
+      const { reply, options } = this.askWhichAi(mention, conns);
+      await this.saveMessages(userId, convId, message, reply, [], null, AI_CHOICE_PENDING);
+      return { conversationId: convId, reply, actions: [], changedData: false, truncated: false, model: null, pin: null, pinChanged: false, aiChoice: { options } };
+    }
+
+    const choice = this.choose(message, settings, picked, pickedModel);
+    return this.run(userId, convId, { agentMessage: message, savedMessage: message, choice, conns, settings, dropFromHistory: 0, picked });
+  }
+
+  /** Roda o agente com a IA escolhida (e as reservas, no automático) e grava a troca de mensagens. */
+  private async run(
+    userId: string,
+    convId: string,
+    o: {
+      agentMessage: string;
+      savedMessage: string;
+      choice: Choice;
+      conns: Map<ProviderId, ConnectionRow>;
+      settings: SettingsRow | undefined;
+      /** Mensagens do fim do histórico a tirar (a pergunta pendente e o pedido, que vai de novo como mensagem). */
+      dropFromHistory: number;
+      picked: string | undefined;
+    },
+  ) {
+    const { choice, conns, settings, picked } = o;
     const attempts = this.attempts(choice, conns);
     const services = this.services();
     const system = await buildSystemPrompt(services, userId);
-    const history = await this.history(convId);
+    const fullHistory = await this.history(convId);
+    const history = o.dropFromHistory ? fullHistory.slice(0, Math.max(0, fullHistory.length - o.dropFromHistory)) : fullHistory;
     const tools = buildTools(services);
 
+    let firstError: AppError | undefined;
     let lastError: unknown;
     let failedNote = '';
-    for (const a of attempts) {
+    const started = Date.now();
+    for (const [i, a] of attempts.entries()) {
+      const left = REQUEST_BUDGET_MS - (Date.now() - started);
+      // A reserva só começa se ainda houver tempo no prazo do pedido; senão a função estouraria os 60 s da Vercel.
+      if (i > 0 && left <= 0) {
+        throw new AppError(504, 'AI_PROVIDER_TIMEOUT', `${(lastError as Error).message} Não deu tempo de tentar outra IA; tente de novo.`);
+      }
       const c = conns.get(a.provider)!;
       const model = a.model ?? c.model;
       try {
         const result = await runAgent({
+          timeBudgetMs: Math.max(0, left),
           provider: this.providerFactory({ provider: a.provider, model, apiKey: this.keyOf(userId, c), baseUrl: c.base_url }),
           system,
           history,
-          userMessage: message,
+          userMessage: o.agentMessage,
           tools,
           userId,
           temperature: settings ? Number(settings.temperature) : 0.4,
         });
         const info = this.modelInfo(choice, a.provider, model, failedNote || a.note);
-        await this.saveMessages(userId, convId, message, result.reply, result.actions, info);
+        await this.saveMessages(userId, convId, o.savedMessage, result.reply, result.actions, info);
         return {
           conversationId: convId,
           reply: result.reply,
@@ -293,17 +363,41 @@ export class AiService {
           changedData: result.actions.some((x) => x.ok && x.mutates),
           truncated: result.truncated,
           model: info,
-          pin: picked && picked !== 'auto' ? { provider: picked, model } : named && named.provider !== 'auto' ? { provider: named.provider, model } : null,
-          pinChanged: !!named,
+          ...this.pinAfter(a.provider, model, picked),
+          aiChoice: null,
         };
       } catch (err) {
         lastError = err;
         // Só tenta outra IA quando esta falhou antes de executar qualquer ação (runAgent garante) e o erro é dela.
         if (!(err instanceof AppError) || !/^AI_PROVIDER_/.test(err.code)) throw err;
+        firstError ??= err;
         failedNote = `O ${meta(a.provider).label} falhou (${err.message.slice(0, 120)}), então usei outra IA.`;
       }
     }
-    throw lastError;
+    throw allFailed(firstError, lastError);
+  }
+
+  /** Pergunta por qual IA fazer o pedido que citou uma IA. As opções são as IAs conectadas e o automático. */
+  private askWhichAi(mention: AiMention, conns: Map<ProviderId, ConnectionRow>) {
+    const ids = PROVIDER_IDS.filter((id) => conns.has(id));
+    const options = [...ids.map((id) => ({ label: meta(id).label, answer: CHOICE_ANSWER[id] })), { label: 'Automático', answer: 'no automático' }];
+    const list = [...ids.map((id) => CHOICE_ANSWER[id]), 'no automático'];
+    const spoken = list.length > 1 ? `${list.slice(0, -1).join(', ')} ou ${list[list.length - 1]}` : list[0]!;
+    const missing = conns.has(mention.provider) ? '' : ` O ${meta(mention.provider).label} não está conectado.`;
+    return { reply: `Você citou ${mention.word} no pedido. Quer que eu faça isso ${spoken}?${missing}`, options };
+  }
+
+  /** O pedido que espera a resposta "por qual IA?": a última mensagem do assistente é a pergunta e a anterior, o pedido. */
+  private async pendingAiQuestion(convId: string): Promise<string | null> {
+    const rows = await this.ctx.adb.asService((db) =>
+      db.all<{ role: 'user' | 'assistant'; content: string; route_reason: string | null }>(
+        'SELECT role, content, route_reason FROM planlifedrb.ai_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT 2',
+        [convId],
+      ),
+    );
+    const [last, before] = rows;
+    if (last?.role !== 'assistant' || last.route_reason !== AI_CHOICE_PENDING || before?.role !== 'user') return null;
+    return before.content;
   }
 
   async listConversations(userId: string) {
@@ -354,10 +448,9 @@ export class AiService {
 
   // ------------------------------------------------------------ escolha da IA (ADR 0011)
 
-  /** Ordem de prioridade: seletor da conversa → nome na mensagem → IA fixa em Ajustes → tipo do pedido. */
-  private choose(message: string, s: SettingsRow | undefined, picked: string | undefined, pickedModel: string | undefined, named: ReturnType<typeof namedChoice>): Choice {
+  /** Ordem de prioridade: seletor da conversa → IA fixa em Ajustes → tipo do pedido. Nome de IA no meio do pedido vira pergunta (askWhichAi). */
+  private choose(message: string, s: SettingsRow | undefined, picked: string | undefined, pickedModel: string | undefined): Choice {
     if (picked && picked !== 'auto') return { provider: picked as ProviderId, model: pickedModel, auto: false, tier: null, reason: 'você escolheu esta IA para a conversa' };
-    if (named && named.provider !== 'auto') return { provider: named.provider, model: named.model, auto: false, tier: null, reason: 'você pediu esta IA' };
     if (s && s.routing !== 'auto') return { provider: s.routing, auto: false, tier: null, reason: 'é a IA fixa nos seus Ajustes' };
     const c = classify(message);
     const provider = c.tier === 'simples' ? (s?.simple_provider ?? 'gemini') : (s?.complex_provider ?? 'anthropic');
@@ -378,6 +471,15 @@ export class AiService {
     return out;
   }
 
+  /**
+   * IA fixada na conversa depois da resposta. Só fixa a IA que de fato respondeu, com o modelo dela: se a IA
+   * fixada falhou e outra respondeu, não fixa a fixada com o modelo da outra.
+   */
+  private pinAfter(answered: ProviderId, model: string, picked: string | undefined) {
+    const pin = picked && picked !== 'auto' && picked === answered ? { provider: answered, model } : null;
+    return { pin, pinChanged: false };
+  }
+
   private modelInfo(choice: Choice, provider: ProviderId, model: string, extra: string): ModelInfo {
     const name = meta(provider).label;
     const other = provider === 'anthropic' ? 'o Gemini' : 'o Claude';
@@ -388,7 +490,7 @@ export class AiService {
     return { provider, providerName: name, model, auto: choice.auto && !extra, tier: choice.tier, reason: choice.reason, note };
   }
 
-  private switchReply(named: NonNullable<ReturnType<typeof namedChoice>>, conns: Map<ProviderId, ConnectionRow>): string {
+  private switchReply(named: NamedChoice, conns: Map<ProviderId, ConnectionRow>): string {
     if (named.provider === 'auto') return 'Combinado: volto a escolher a IA sozinho, o Gemini para pedidos simples e o Claude para os mais complexos.';
     const name = meta(named.provider).label;
     const c = conns.get(named.provider);
@@ -430,7 +532,7 @@ export class AiService {
     };
   }
 
-  private async saveMessages(userId: string, convId: string, message: string, reply: string, actions: AgentAction[], info: ModelInfo | null) {
+  private async saveMessages(userId: string, convId: string, message: string, reply: string, actions: AgentAction[], info: ModelInfo | null, marker?: string) {
     const now = nowIso(this.ctx);
     await this.ctx.adb.asService((db) =>
       db.run('INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions) VALUES ($1, $2, $3, $4, $5, NULL)', [randomUUID(), convId, userId, 'user', message]),
@@ -438,7 +540,7 @@ export class AiService {
     await this.ctx.adb.asService((db) =>
       db.run(
         'INSERT INTO planlifedrb.ai_messages (id, conversation_id, user_id, role, content, actions, provider, model, route_reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-        [randomUUID(), convId, userId, 'assistant', reply, JSON.stringify(actions), info?.provider ?? null, info?.model ?? null, info?.note ?? null],
+        [randomUUID(), convId, userId, 'assistant', reply, JSON.stringify(actions), info?.provider ?? null, info?.model ?? null, info?.note ?? marker ?? null],
       ),
     );
     await this.ctx.adb.asService((db) => db.run('UPDATE planlifedrb.ai_conversations SET updated_at = $1 WHERE id = $2', [now, convId]));

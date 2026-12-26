@@ -64,34 +64,74 @@ export function classify(message: string): Classification {
   return { tier: 'complexo', reason: 'o pedido pede mais raciocínio' };
 }
 
-const PROVIDER_WORDS: [RegExp, NamedChoice][] = [
-  [/\b(automatico|automatica|modo auto)\b/, { provider: 'auto' }],
+/** Nomes e apelidos de cada IA. Os de modelo (Opus, Sonnet, Haiku) também escolhem o modelo do Claude. */
+const AI_ALIASES: [RegExp, NamedChoice & { provider: ProviderId }][] = [
   [/\bopus\b/, { provider: 'anthropic', model: 'claude-opus-5-5' }],
   [/\bsonnet\b/, { provider: 'anthropic', model: 'claude-sonnet-5-5' }],
   [/\bhaiku\b/, { provider: 'anthropic', model: 'claude-haiku-5-5' }],
   [/\b(claude|cloud|clode|anthropic)\b/, { provider: 'anthropic' }],
-  [/\bgemini\b|\bgoogle\b/, { provider: 'gemini' }],
+  [/\b(gemini|google|bard)\b/, { provider: 'gemini' }],
   [/\b(openai|chatgpt|gpt)\b/, { provider: 'openai' }],
 ];
 
-/**
- * IA pedida pelo nome na própria mensagem. Só vale com um verbo de escolha por perto
- * ("usa o Claude", "muda para o Opus", "faz com o Gemini", "troca pro Claude"),
- * para "o que o Gemini acha?" não trocar a IA sem querer.
- */
-export function namedChoice(message: string): NamedChoice | null {
+const AUTO_WORDS = /\b(automatico|automatica|modo auto|tanto faz|qualquer uma|voce escolhe)\b/;
+
+/** Palavras que não mudam o sentido de uma resposta de escolha ("usa o Claude", "pelo Gemini, por favor"). */
+const FILLER = new Set(
+  ('us usa use usar utiliza utilize utilizar muda mude mudar troca troque trocar passa passe passar volta volte voltar ' +
+    'vai vamos fica fique com pelo pela pro pra para o a os as no na de do da em agora por favor ai entao ok sim ' +
+    'modelo ia ias so sempre isso esse essa ele ela me e escolho escolhe prefiro quero faz faca fazer responde').split(' '),
+);
+
+export interface AiMention extends NamedChoice {
+  provider: ProviderId;
+  /** A palavra como apareceu na frase ("Google", "Opus"), para a pergunta citar. */
+  word: string;
+}
+
+/** Nome ou apelido de uma IA citado na frase, em qualquer contexto ("no Google", "o que o Gemini acha"). */
+export function aiMention(message: string): AiMention | null {
   const m = strip(message);
-  if (!/\b(us[ae]r?|utiliz[ae]r?|mud[ae]r?|troc[ae]r?|pass[ae]r?|volt[ae]r?|com o|com a|pelo|pela|no|na|via)\b/.test(m)) return null;
-  for (const [re, choice] of PROVIDER_WORDS) if (re.test(m)) return choice;
+  for (const [re, choice] of AI_ALIASES) {
+    const hit = re.exec(m);
+    if (hit) {
+      // devolve a palavra com a grafia original da mensagem
+      const at = hit.index;
+      const word = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(at, at + hit[0].length);
+      return { ...choice, word };
+    }
+  }
   return null;
 }
 
-/** Palavras de tarefa: se aparecem, a mensagem traz um pedido além da troca de IA. */
-const TASK_WORDS =
-  /\b(evento|lembrete|compromisso|reuniao|consulta|habito|gasto|despesa|receita|agenda|plano|meta|orcamento|hoje|amanha|semana|segunda|terca|quarta|quinta|sexta|sabado|domingo|\d{1,2}h|\d{1,2}:\d{2})\b/;
+/**
+ * A mensagem é só uma escolha de IA ("usa o Claude", "muda pro Opus", "pelo Gemini", "no automático"), sem pedido
+ * junto? Só vale quando tudo o que sobra, tirando o nome da IA, são palavras de ligação. "Pesquisa no Google" não é
+ * escolha: sobra "pesquisa".
+ */
+export function choiceOnly(message: string): NamedChoice | null {
+  const m = strip(message).replace(/[.!?,;:]/g, ' ').trim();
+  const words = m.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 8) return null;
+  let rest = m;
+  let choice: NamedChoice | null = null;
+  if (AUTO_WORDS.test(m)) {
+    choice = { provider: 'auto' };
+    rest = rest.replace(new RegExp(AUTO_WORDS.source, 'g'), ' ');
+  } else {
+    const mention = aiMention(message);
+    if (!mention) return null;
+    choice = mention.model ? { provider: mention.provider, model: mention.model } : { provider: mention.provider };
+    for (const [re] of AI_ALIASES) rest = rest.replace(new RegExp(re.source, 'g'), ' ');
+  }
+  const left = rest.split(/\s+/).filter((w) => w && !FILLER.has(w));
+  return left.length === 0 ? choice : null;
+}
+
+/** Compatibilidade: a IA pedida pelo nome, só quando a mensagem é apenas a escolha. */
+export const namedChoice = choiceOnly;
 
 /** A mensagem é só o pedido de troca ("usa o Claude", "muda pro Opus"), sem tarefa junto? */
 export function isOnlySwitch(message: string): boolean {
-  const m = strip(message).replace(/[.!?,]/g, ' ').trim();
-  return !!namedChoice(message) && m.split(/\s+/).length <= 8 && !TASK_WORDS.test(m);
+  return !!choiceOnly(message);
 }

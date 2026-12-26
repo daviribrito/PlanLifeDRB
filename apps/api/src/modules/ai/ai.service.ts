@@ -12,6 +12,19 @@ import { OpenAICompatibleProvider } from './providers/openai.js';
 import type { ChatMessage, LLMProvider } from './providers/types.js';
 import { buildSystemPrompt, buildTools } from './tools.js';
 import { aiMention, type AiMention, choiceOnly, classify, type NamedChoice, type ProviderId, type Tier } from './router.js';
+import {
+  GRADE_SYSTEM,
+  QUIZ_SYSTEM,
+  type QuizResultItem,
+  gradePrompt,
+  gradeRequestSchema,
+  parseGrading,
+  parseQuiz,
+  quizPrompt,
+  quizRequestSchema,
+  scoreQuiz,
+  sessionTopic,
+} from './study-quiz.js';
 
 export const AI_PROVIDERS = [
   {
@@ -144,7 +157,16 @@ export const AI_CHOICE_PENDING = 'ai_choice_pending';
 /** Respostas prontas para a pergunta "por qual IA?" (botões do painel; também valem digitadas ou faladas). */
 const CHOICE_ANSWER: Record<ProviderId, string> = { gemini: 'pelo Gemini', anthropic: 'pelo Claude', openai: 'pela OpenAI' };
 
-export type ProviderFactory = (s: { provider: ProviderId; model: string; apiKey: string | null; baseUrl: string | null }) => LLMProvider;
+export type ProviderFactory = (s: { provider: ProviderId; model: string; apiKey: string | null; baseUrl: string | null; timeoutMs?: number }) => LLMProvider;
+
+/**
+ * Perguntas de estudo: uma chamada só, sem ferramentas, mas com texto longo (15 perguntas com gabarito).
+ * Ganha mais tempo que o chat por chamada e fica dentro do maxDuration de 60 s da função na Vercel.
+ */
+const QUIZ_BUDGET_MS = 55_000;
+const QUIZ_CALL_MAX_MS = 50_000;
+/** Só tenta a IA reserva se ainda sobrar este tempo. */
+const QUIZ_MIN_RETRY_MS = 15_000;
 
 export class AiService {
   private readonly keyKey: Buffer;
@@ -157,10 +179,10 @@ export class AiService {
     this.keyKey = subKey(ctx.config.appSecret, 'ai-api-keys');
     this.providerFactory = (s) =>
       s.provider === 'gemini'
-        ? new GeminiProvider({ apiKey: s.apiKey ?? '', model: s.model, baseUrl: s.baseUrl }, ctx.fetch)
+        ? new GeminiProvider({ apiKey: s.apiKey ?? '', model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, ctx.fetch)
         : s.provider === 'anthropic'
-          ? new AnthropicProvider({ apiKey: s.apiKey ?? '', model: s.model, baseUrl: s.baseUrl }, ctx.fetch)
-          : new OpenAICompatibleProvider({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl }, ctx.fetch);
+          ? new AnthropicProvider({ apiKey: s.apiKey ?? '', model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, ctx.fetch)
+          : new OpenAICompatibleProvider({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl, timeoutMs: s.timeoutMs }, ctx.fetch);
   }
 
   /** Permite injetar um provedor falso em testes. */
@@ -444,6 +466,98 @@ export class AiService {
   async deleteConversation(userId: string, id: string) {
     await this.conversationRow(userId, id);
     await this.ctx.adb.asService((db) => db.run('DELETE FROM planlifedrb.ai_conversations WHERE id = $1', [id]));
+  }
+
+  // ------------------------------------------------------------ perguntas de estudo
+
+  /**
+   * Gera perguntas fáceis, médias e difíceis sobre o tema de uma sessão do plano de estudos.
+   * Nada é gravado: o app guarda o quiz no aparelho e manda as perguntas de volta para corrigir.
+   */
+  async studyQuiz(userId: string, input: unknown) {
+    const d = parse(quizRequestSchema, input);
+    const session = await this.studySession(userId, d.eventId, d.date);
+    const { value: questions, model } = await this.oneShot(
+      userId,
+      d.provider,
+      QUIZ_SYSTEM,
+      quizPrompt({ topic: session.topic, plan: session.plan, notes: session.notes, perLevel: d.perLevel }),
+      (text) => parseQuiz(text, d.perLevel),
+    );
+    return { eventId: d.eventId, date: d.date, topic: session.topic, plan: session.plan, questions, model };
+  }
+
+  /** Corrige as respostas: veredito por pergunta pela IA, nota e aprovação calculadas aqui (scoreQuiz). */
+  async gradeStudyQuiz(userId: string, input: unknown) {
+    const d = parse(gradeRequestSchema, input);
+    await this.studySession(userId, d.eventId, d.date);
+    const answered = d.questions.filter((q) => q.answer.trim() !== '');
+    let graded: QuizResultItem[] = [];
+    let summary = '';
+    let model: Awaited<ReturnType<AiService['oneShot']>>['model'] | null = null;
+    if (answered.length > 0) {
+      const items = answered.map((q) => ({ id: q.id, level: q.level, question: q.question, answerKey: q.answerKey, answer: q.answer.trim() }));
+      const out = await this.oneShot(userId, d.provider, GRADE_SYSTEM, gradePrompt(d.topic, items), (text) => parseGrading(text, items));
+      graded = out.value.results;
+      summary = out.value.summary;
+      model = out.model;
+    }
+    const byId = new Map(graded.map((r) => [r.id, r]));
+    const results: QuizResultItem[] = d.questions.map(
+      (q) => byId.get(q.id) ?? { id: q.id, level: q.level, verdict: 'errada', feedback: 'Sem resposta.' },
+    );
+    if (!summary && answered.length === 0) summary = 'Nenhuma resposta enviada. Revise o tema e responda as perguntas.';
+    return { eventId: d.eventId, date: d.date, results, summary, ...scoreQuiz(results), model };
+  }
+
+  /** A sessão precisa ser de estudo (tipo Estudo ou parte de um plano de estudos) e existir nessa data. */
+  private async studySession(userId: string, eventId: string, date: string) {
+    const routine = this.services().routine;
+    const occ = (await routine.range(userId, { from: date, to: date })).find((o) => o.eventId === eventId);
+    if (!occ) throw notFound('Sessão');
+    const plan = occ.planId ? await routine.getPlan(userId, occ.planId).catch(() => null) : null;
+    if (occ.kind !== 'study' && plan?.kind !== 'study') {
+      throw badRequest('As perguntas da IA são para sessões de estudo (tipo Estudo ou de um plano de estudos).');
+    }
+    return { occurrence: occ, topic: sessionTopic(occ.title), plan: plan?.title ?? null, notes: occ.description };
+  }
+
+  /**
+   * Uma chamada à IA sem ferramentas, lida por `read`. Usa a IA escolhida para pedidos complexos (ou a
+   * fixa / a pedida) e, se ela falhar ou responder fora do formato, tenta outra conectada se houver tempo.
+   */
+  private async oneShot<T>(userId: string, picked: string | undefined, system: string, prompt: string, read: (text: string) => T) {
+    const settings = await this.row(userId);
+    const conns = new Map((await this.connectionRows(userId)).filter((c) => this.isConfigured(userId, c)).map((c) => [c.provider, c]));
+    if (conns.size === 0) throw new AppError(412, 'AI_NOT_CONFIGURED', 'Configure a IA em Ajustes → Assistente de IA (provedor e chave de API).');
+    const choice: Choice =
+      picked && picked !== 'auto'
+        ? { provider: picked as ProviderId, auto: false, tier: null, reason: 'você escolheu esta IA' }
+        : settings && settings.routing !== 'auto'
+          ? { provider: settings.routing, auto: false, tier: null, reason: 'é a IA fixa nos seus Ajustes' }
+          : { provider: settings?.complex_provider ?? 'anthropic', auto: true, tier: 'complexo', reason: 'criar e corrigir perguntas é um pedido complexo' };
+    const deadline = Date.now() + QUIZ_BUDGET_MS;
+    let firstError: unknown;
+    let failedNote = '';
+    for (const [i, a] of this.attempts({ ...choice, auto: true }, conns).entries()) {
+      const left = deadline - Date.now();
+      if (i > 0 && left < QUIZ_MIN_RETRY_MS) break;
+      const c = conns.get(a.provider)!;
+      const model = a.model ?? c.model;
+      try {
+        const provider = this.providerFactory({ provider: a.provider, model, apiKey: this.keyOf(userId, c), baseUrl: c.base_url, timeoutMs: Math.min(QUIZ_CALL_MAX_MS, left) });
+        const res = await provider.chat({ system, messages: [{ role: 'user', content: prompt }], tools: [], temperature: 0.4 });
+        const value = read(res.text);
+        const name = meta(a.provider).label;
+        const note = `${failedNote || a.note ? `${failedNote || a.note} ` : ''}Feito pelo ${name} (${model}).`;
+        return { value, model: { provider: a.provider, providerName: name, model, note } };
+      } catch (err) {
+        if (!(err instanceof AppError) || !/^AI_PROVIDER_/.test(err.code)) throw err;
+        firstError ??= err;
+        failedNote = `O ${meta(a.provider).label} falhou (${err.message.slice(0, 120)}), então usei outra IA.`;
+      }
+    }
+    throw firstError ?? new AppError(502, 'AI_PROVIDER_ERROR', 'A IA não respondeu. Tente de novo.');
   }
 
   // ------------------------------------------------------------ escolha da IA (ADR 0011)

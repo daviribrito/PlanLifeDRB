@@ -16,6 +16,12 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Perguntas da IA no plano de estudos** (aguardando QA; MINOR, rotas novas `POST /api/ai/study-quiz`,
+  `POST /api/ai/study-quiz/grade` e `POST /api/routine/events/:id/occurrences/:date/postpone`; sem tabela nova).
+  Numa sessão de estudo, a IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema do dia, corrige
+  as respostas (certa, parcial ou errada, com o que faltou) e mostra o que revisar. Passa com 11 de 15 e 3 das 5
+  difíceis. A sessão pode ser concluída na hora ou passada para amanhã, levando as perguntas e respostas junto.
+  Abre no evento de estudo, nas sessões do plano e no widget Hoje do Início. Só aparece com o assistente ligado.
 - **Menu lateral ou superior** (aguardando QA; MINOR, só front). No computador aparecia o dock à esquerda e as abas
   no topo ao mesmo tempo. Agora aparece um por vez, escolhido em **Ajustes → Aparência → Menu** (padrão: lateral).
   Com o menu superior, o sino de Avisos e o botão de tema vão para a barra de cima. Fica salvo no aparelho; no

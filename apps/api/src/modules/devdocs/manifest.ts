@@ -59,6 +59,8 @@ const VAULT = W('pages/Vault.tsx');
 const NOTIF = W('pages/Notifications.tsx');
 const SETTINGS = W('pages/Settings.tsx');
 const AI = W('components/AiAssistant.tsx');
+const QUIZ = W('components/StudyQuizSheet.tsx');
+const QUIZ_LIB = A('modules/ai/study-quiz.ts');
 
 export const SCREENS: DocScreen[] = [
   {
@@ -111,6 +113,7 @@ export const SCREENS: DocScreen[] = [
     fields: [
       { id: 'status', label: 'Status do dia', kind: 'title', what: 'Próximo compromisso ou progresso dos hábitos de hoje.', api: { method: 'GET', path: '/api/dashboard' }, code: [tela(HOME, 'const live =', 12), apoio(A('app.ts'), "scope.get('/dashboard'", 2), servico('dashboard/dashboard.service.ts', 'async overview(', 30)] },
       { id: 'hoje', label: 'Widget Hoje', kind: 'list', what: 'Compromissos de hoje; o círculo marca como concluído.', api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' }, code: [tela(HOME, '<article className="card today-card">', 20), tela(HOME, 'const completeOcc = useAction', 3), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')] },
+      { id: 'perguntas', label: 'Perguntas da IA (Hoje)', kind: 'button', what: 'Nas sessões de estudo de hoje ainda abertas, o ícone de brilho abre as perguntas da IA sobre o tema (folha Perguntas da IA).', code: [tela(HOME, '{aiOn && !o.completed && canQuiz(o) && (', 5), apoio(W('lib/study-quiz.ts'), 'export function canQuiz(', 3)] },
       { id: 'habitos', label: 'Hábitos de hoje', kind: 'list', what: 'Marca/desmarca o check-in do dia.', api: { method: 'PUT', path: '/api/habits/:id/checkins/:date' }, code: [tela(HOME, 'const checkHabit = useAction', 3), rota('habits/habits.routes.ts', "app.put('/:id/checkins/:date'", 4), servico('habits/habits.service.ts', 'async checkin(')] },
       { id: 'kpis', label: 'KPIs da semana', kind: 'kpi', what: 'Agenda, ritmo de hábitos e saldo comparados com a semana/mês anterior. O ritmo esperado conta só os dias programados de cada hábito (seg a sex, na terça = 40%).', api: { method: 'GET', path: '/api/routine/range' }, code: [tela(HOME, 'const perDay = range.data', 12), rota('routine/routine.routes.ts', "app.get('/range'", 2), servico('routine/routine.service.ts', 'async range('), apoio(W('lib/home-calc.ts'), 'export function habitsPace(', 7), apoio(A('modules/habits/habit-stats.ts'), 'export function weekExpected(', 22)] },
       { id: 'saldo', label: 'Saldo mensal', kind: 'chart', what: 'Entradas e saídas dos últimos 12 meses.', api: { method: 'GET', path: '/api/finance/reports/cashflow' }, code: [tela(HOME, "'/finance/reports/cashflow?months=12'", 2), rota('finance/finance.routes.ts', "app.get('/reports/cashflow'", 2), servico('finance/finance.service.ts', 'async cashflow(')] },
@@ -142,6 +145,7 @@ export const SCREENS: DocScreen[] = [
     frame: 'sheet',
     summary: 'Formulário de evento, tarefa, estudo, treino ou lembrete, com recorrência e escopo de edição.',
     fields: [
+      { id: 'perguntas', label: 'Perguntas da IA', kind: 'button', what: 'Em sessão de estudo (tipo Estudo ou de um plano), troca a folha pelas perguntas da IA sobre o tema; Voltar retorna ao evento.', code: [tela(EVENT, '{aiOn && canQuiz(occ) && (', 5), tela(EVENT, 'if (quiz && occ) return <StudyQuizSheet', 1)] },
       { id: 'titulo', label: 'Título', kind: 'input', what: 'Nome do compromisso.', code: [tela(EVENT, '<span>Título</span>', 4)] },
       { id: 'tipo', label: 'Tipo', kind: 'select', what: 'Evento, tarefa, estudo, treino, hábito ou lembrete.', code: [tela(EVENT, '<span>Tipo</span>', 9)] },
       { id: 'data', label: 'Data', kind: 'input', what: 'Dia do evento (ou da ocorrência, ao editar uma só).', code: [tela(EVENT, "'Data desta ocorrência' : 'Data'", 10)] },
@@ -188,10 +192,58 @@ export const SCREENS: DocScreen[] = [
       { id: 'andamento', label: 'Andamento', kind: 'kpi', what: 'Sessões feitas, total e porcentagem.', api: { method: 'GET', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'const q = useApi<PlanDetail>', 3), rota('routine/routine.routes.ts', "app.get('/plans/:id'", 4), servico('routine/routine.service.ts', 'async planSessions(', 5), apoio(W('lib/routine-calc.ts'), 'export function planProgressText', 4)] },
       { id: 'sessoes', label: 'Sessões', kind: 'list', what: 'Atrasadas, próximas (8 por vez) e feitas, separadas por data.', code: [tela(PLAN, 'function Sessions(', 16), apoio(W('lib/routine-calc.ts'), 'export function planSessionGroups', 10)] },
       { id: 'marcar', label: 'Marcar sessão como feita', kind: 'toggle', what: 'Mesma conclusão da agenda; atualiza o andamento do plano e do Início.', api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' }, code: [tela(PLAN, 'const toggle = useAction', 3), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')] },
+      { id: 'perguntas', label: 'Perguntas (por sessão)', kind: 'button', what: 'Nas sessões de hoje ou atrasadas ainda abertas, abre as perguntas da IA daquela sessão; ao fechar, volta ao plano.', code: [tela(PLAN, 'const onQuiz = aiOn', 3), tela(PLAN, '{onQuiz && !s.completed && s.date <= today && (', 5)] },
       { id: 'editar', label: 'Editar nome e descrição', kind: 'input', what: 'Sessões com o nome antigo do plano passam a usar o novo.', api: { method: 'PATCH', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'function PlanEditForm(', 8), rota('routine/routine.routes.ts', "app.patch('/plans/:id'", 1), servico('routine/routine.service.ts', 'async updatePlan(', 14)] },
       { id: 'excluir', label: 'Excluir plano', kind: 'button', what: 'Pede confirmação e remove o plano com as sessões.', api: { method: 'DELETE', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'Excluir plano', 2), rota('routine/routine.routes.ts', "app.delete('/plans/:id'", 4), servico('routine/routine.service.ts', 'async deletePlan(')] },
     ],
   },  {
+    id: 'quiz-estudo',
+    title: 'Perguntas da IA (sessão de estudo)',
+    route: 'Início → Hoje, evento de estudo ou plano → Perguntas da IA',
+    frame: 'sheet',
+    summary:
+      'A IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema da sessão, corrige as respostas e aponta o que revisar. Passa com 11 de 15 e 3 das 5 difíceis (parcial vale meia). A sessão pode ser concluída ou passada para amanhã. O quiz em andamento fica no aparelho (localStorage), não no banco.',
+    fields: [
+      { id: 'tema', label: 'Tema', kind: 'title', what: 'Título da sessão sem o "(1/3)", com a data e o nome do plano.', code: [tela(QUIZ, '<section className="quiz-head"', 8), apoio(QUIZ_LIB, 'export function sessionTopic(', 3)] },
+      {
+        id: 'gerar',
+        label: 'Gerar perguntas',
+        kind: 'button',
+        what: 'Pede as perguntas à IA de pedidos complexos (ou à fixa em Ajustes); se ela falhar, tenta outra conectada. Só para sessões de estudo.',
+        api: { method: 'POST', path: '/api/ai/study-quiz' },
+        code: [tela(QUIZ, "const generate = useAction(() => api<QuizResponse>('/ai/study-quiz'", 4), rota('ai/ai.routes.ts', "gated.post('/study-quiz',", 1), servico('ai/ai.service.ts', 'async studyQuiz(', 14), servico('ai/ai.service.ts', 'private async oneShot<T>(', 40), apoio(QUIZ_LIB, 'export function quizPrompt(', 22), apoio(QUIZ_LIB, 'export function parseQuiz(', 20)],
+      },
+      { id: 'respostas', label: 'Respostas', kind: 'textarea', what: 'Uma caixa por pergunta, em blocos Fáceis, Médias e Difíceis; o que é digitado fica salvo no aparelho.', code: [tela(QUIZ, 'aria-label={`Resposta da pergunta', 8), apoio(W('lib/study-quiz.ts'), 'export function saveQuiz(', 7)] },
+      {
+        id: 'corrigir',
+        label: 'Corrigir respostas',
+        kind: 'button',
+        what: 'A IA dá certa, parcial ou errada por pergunta com uma frase; a nota e a aprovação são calculadas pela API. Pergunta em branco conta como errada sem chamar a IA.',
+        api: { method: 'POST', path: '/api/ai/study-quiz/grade' },
+        code: [tela(QUIZ, 'function submit()', 8), rota('ai/ai.routes.ts', "gated.post('/study-quiz/grade'", 1), servico('ai/ai.service.ts', 'async gradeStudyQuiz(', 24), apoio(QUIZ_LIB, 'export function parseGrading(', 16), apoio(QUIZ_LIB, 'export function scoreQuiz(', 22)],
+      },
+      { id: 'nota', label: 'Resultado', kind: 'kpi', what: 'Acertos no total e nas difíceis, resumo do que revisar e os números das perguntas a revisar; cada pergunta mostra o veredito, a sua resposta e o gabarito.', code: [tela(QUIZ, 'function QuizScoreCard(', 22)] },
+      { id: 'refazer', label: 'Responder de novo as que errei', kind: 'button', what: 'Apaga só as respostas erradas e parciais e a correção, para revisar e corrigir de novo.', code: [tela(QUIZ, 'onClick={() => setDraft(retryReview(draft))}', 3), apoio(W('lib/study-quiz.ts'), 'export function retryReview(', 7)] },
+      { id: 'novas', label: 'Novas perguntas', kind: 'button', what: 'Pede outras perguntas (confirma antes se já houver respostas).', code: [tela(QUIZ, 'function newQuestions()', 4)] },
+      {
+        id: 'concluir',
+        label: 'Concluir sessão',
+        kind: 'button',
+        what: 'Marca a sessão como feita (mesma conclusão da agenda), com ou sem passar no quiz, e apaga o rascunho.',
+        api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' },
+        code: [tela(QUIZ, 'const complete = useAction(', 8), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')],
+      },
+      {
+        id: 'amanha',
+        label: 'Deixar para amanhã',
+        kind: 'button',
+        what: 'Passa só esta sessão para o dia seguinte (o resto do plano não muda) e leva junto as perguntas e respostas.',
+        api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/postpone' },
+        code: [tela(QUIZ, 'const postpone = useAction(', 8), rota('routine/routine.routes.ts', 'occurrences/:date/postpone', 4), servico('routine/routine.service.ts', 'async postponeOccurrence(', 20), apoio(W('lib/study-quiz.ts'), 'export function moveQuiz(', 7)],
+      },
+    ],
+  },
+  {
     id: 'habitos',
     title: 'Hábitos',
     route: '/habitos',

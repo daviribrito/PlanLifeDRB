@@ -210,6 +210,22 @@ Início). Em **Editar** você troca o nome e a descrição; as sessões com o no
 Excluir um plano (lixeira ao lado dele, ou **Excluir plano** dentro dele) pede confirmação, porque remove também todas
 as sessões dele da agenda.
 
+<!-- flag: assistente_ia -->
+**Perguntas da IA no dia de estudo:** numa sessão de estudo (de um plano ou do tipo Estudo), toque em **Perguntas da
+IA**. Ele aparece no evento, nas sessões de hoje e atrasadas do plano e, no Início, no ícone de brilho ao lado da sessão
+de hoje. A IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema do dia (por exemplo, "Servidor
+SQL") e você responde em cada caixa. Em **Corrigir respostas**, ela diz o que ficou certo, parcial ou errado, com uma
+frase do que faltou e o gabarito. Para passar: 11 de 15 e pelo menos 3 das 5 difíceis (parcial vale meia).
+
+Depois disso a decisão é sua:
+- **Concluir sessão:** marca como feita, tendo passado ou não.
+- **Responder de novo as que errei:** revisa e corrige só as que faltaram.
+- **Deixar para amanhã:** a sessão fica em aberto e passa para o dia seguinte, com as perguntas e respostas junto;
+  o resto do plano segue igual.
+
+As perguntas em andamento ficam salvas neste aparelho até você concluir a sessão.
+<!-- /flag -->
+
 <!-- anim: sessões de um plano de estudos "caindo" na grade da semana -->
 
 ## Hábitos
@@ -532,6 +548,12 @@ acabou de criar"), ou altere direto na Rotina, em Hábitos ou em Finanças.
 
 Ainda não há um provedor configurado. Vá em **Ajustes → Assistente de IA**, cole a chave e toque em **Salvar**.
 Use **Testar conexão** para confirmar.
+
+### Quem cria as perguntas do dia de estudo?
+
+A IA de **pedidos complexos** escolhida em Ajustes (o Claude, no padrão) ou a IA fixa, se você fixou uma. Se ela
+falhar, o app tenta outra IA conectada e avisa embaixo das perguntas. Sem nenhuma IA conectada, aparece o aviso para
+conectar em **Ajustes → Assistente de IA**.
 <!-- /flag -->
 
 ### Como funciona a meta semanal em porcentagem?

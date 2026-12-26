@@ -120,6 +120,24 @@ interface Choice {
 /** Quantas mensagens anteriores entram como contexto. */
 const HISTORY_LIMIT = 20;
 
+/**
+ * Prazo do pedido inteiro (todas as IAs juntas): depois dele não começa outra chamada a modelo nenhum.
+ * Com o limite de 25 s por chamada (providers/http.ts), a resposta sai antes dos 60 s da função na Vercel,
+ * mesmo quando a primeira IA demora e falha e a reserva entra.
+ */
+export const REQUEST_BUDGET_MS = 30_000;
+
+/**
+ * Todas as IAs falharam: mostra o erro da primeira (a que o pedido escolheu), que é o que a pessoa precisa
+ * resolver, e cita o da reserva. Antes aparecia só o da última, por exemplo "Claude sem crédito" quando quem
+ * tinha falhado era o Gemini.
+ */
+export function allFailed(first: AppError | undefined, last: unknown): unknown {
+  if (!first || first === last) return last;
+  const reserve = last instanceof Error ? last.message.slice(0, 160) : String(last);
+  return new AppError(first.statusCode, first.code, `${first.message} A reserva também falhou: ${reserve}`);
+}
+
 export type ProviderFactory = (s: { provider: ProviderId; model: string; apiKey: string | null; baseUrl: string | null }) => LLMProvider;
 
 export class AiService {
@@ -269,13 +287,21 @@ export class AiService {
     const history = await this.history(convId);
     const tools = buildTools(services);
 
+    let firstError: AppError | undefined;
     let lastError: unknown;
     let failedNote = '';
-    for (const a of attempts) {
+    const started = Date.now();
+    for (const [i, a] of attempts.entries()) {
+      const left = REQUEST_BUDGET_MS - (Date.now() - started);
+      // A reserva só começa se ainda houver tempo no prazo do pedido; senão a função estouraria os 60 s da Vercel.
+      if (i > 0 && left <= 0) {
+        throw new AppError(504, 'AI_PROVIDER_TIMEOUT', `${(lastError as Error).message} Não deu tempo de tentar outra IA; tente de novo.`);
+      }
       const c = conns.get(a.provider)!;
       const model = a.model ?? c.model;
       try {
         const result = await runAgent({
+          timeBudgetMs: Math.max(0, left),
           provider: this.providerFactory({ provider: a.provider, model, apiKey: this.keyOf(userId, c), baseUrl: c.base_url }),
           system,
           history,
@@ -299,10 +325,11 @@ export class AiService {
         lastError = err;
         // Só tenta outra IA quando esta falhou antes de executar qualquer ação (runAgent garante) e o erro é dela.
         if (!(err instanceof AppError) || !/^AI_PROVIDER_/.test(err.code)) throw err;
+        firstError ??= err;
         failedNote = `O ${meta(a.provider).label} falhou (${err.message.slice(0, 120)}), então usei outra IA.`;
       }
     }
-    throw lastError;
+    throw allFailed(firstError, lastError);
   }
 
   async listConversations(userId: string) {

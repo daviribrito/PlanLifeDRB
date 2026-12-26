@@ -144,6 +144,12 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Assistente: prazo único quando a primeira IA falha** (aguardando QA; PATCH). A reserva começava o relógio do zero:
+  se a primeira IA demorava e falhava, a soma passava dos 60 s da Vercel e aparecia um erro genérico. Agora o pedido
+  inteiro tem 30 s para começar chamadas; sem tempo para a reserva, a mensagem diz o erro da primeira IA e pede para tentar de novo.
+- **Assistente: erro da IA certa** (aguardando QA; PATCH). Quando todas as IAs falhavam, aparecia só o erro da
+  última (por exemplo "Claude sem crédito" quando quem falhou primeiro foi o Gemini). Agora aparece o da primeira,
+  citando o da reserva.
 - **Assistente: IA fixada com o modelo certo** (aguardando QA; PATCH). "Usa o Claude e ..." com o Claude
   desconectado fixava a conversa no Claude com o modelo do Gemini. Agora só fica fixada a IA que de fato respondeu.
 - **Início não mostrava plano que ainda vai começar** (aguardando QA; PATCH). O card só listava planos com a data de

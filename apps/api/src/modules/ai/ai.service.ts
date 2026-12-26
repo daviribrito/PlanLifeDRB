@@ -127,6 +127,17 @@ const HISTORY_LIMIT = 20;
  */
 export const REQUEST_BUDGET_MS = 30_000;
 
+/**
+ * Todas as IAs falharam: mostra o erro da primeira (a que o pedido escolheu), que é o que a pessoa precisa
+ * resolver, e cita o da reserva. Antes aparecia só o da última, por exemplo "Claude sem crédito" quando quem
+ * tinha falhado era o Gemini.
+ */
+export function allFailed(first: AppError | undefined, last: unknown): unknown {
+  if (!first || first === last) return last;
+  const reserve = last instanceof Error ? last.message.slice(0, 160) : String(last);
+  return new AppError(first.statusCode, first.code, `${first.message} A reserva também falhou: ${reserve}`);
+}
+
 export type ProviderFactory = (s: { provider: ProviderId; model: string; apiKey: string | null; baseUrl: string | null }) => LLMProvider;
 
 export class AiService {
@@ -276,6 +287,7 @@ export class AiService {
     const history = await this.history(convId);
     const tools = buildTools(services);
 
+    let firstError: AppError | undefined;
     let lastError: unknown;
     let failedNote = '';
     const started = Date.now();
@@ -314,10 +326,11 @@ export class AiService {
         lastError = err;
         // Só tenta outra IA quando esta falhou antes de executar qualquer ação (runAgent garante) e o erro é dela.
         if (!(err instanceof AppError) || !/^AI_PROVIDER_/.test(err.code)) throw err;
+        firstError ??= err;
         failedNote = `O ${meta(a.provider).label} falhou (${err.message.slice(0, 120)}), então usei outra IA.`;
       }
     }
-    throw lastError;
+    throw allFailed(firstError, lastError);
   }
 
   async listConversations(userId: string) {

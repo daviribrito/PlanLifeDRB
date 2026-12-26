@@ -347,6 +347,7 @@ export const SCREENS: DocScreen[] = [
         code: [tela(AI, 'async function send', 26), rota('ai/ai.routes.ts', "gated.post('/chat'", 2), servico('ai/ai.service.ts', 'async chat(', 70), apoio(A('modules/ai/agent.ts'), 'export async function runAgent', 50)],
       },
       { id: 'prazo', label: 'Prazo do pedido', kind: 'text', what: 'Todas as IAs juntas têm 30 s para começar chamadas; a reserva só entra se ainda houver tempo, para a resposta sair antes dos 60 s da Vercel.', code: [servico('ai/ai.service.ts', 'export const REQUEST_BUDGET_MS', 1), servico('ai/ai.service.ts', 'const left = REQUEST_BUDGET_MS', 6)] },
+      { id: 'erro', label: 'Erro quando as IAs falham', kind: 'text', what: 'Se todas as IAs falham, mostra o erro da primeira (a escolhida para o pedido) e cita o da reserva.', code: [servico('ai/ai.service.ts', 'export function allFailed(', 6)] },
       { id: 'acoes', label: 'Ações executadas', kind: 'list', what: 'Cada ferramenta que a IA rodou (criar evento, hábito, lançamento…), com ok ou erro.', code: [tela(AI, 'className="ai-actions"', 12), apoio(A('modules/ai/tools.ts'), 'export function buildTools', 30), apoio(A('modules/ai/tools.ts'), 'export async function executeTool', 16)] },
       { id: 'enviar', label: 'Enviar', kind: 'button', what: 'Mesmo efeito do Enter.', code: [tela(AI, 'aria-label="Enviar"', 3)] },
     ],

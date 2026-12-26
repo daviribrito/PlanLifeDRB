@@ -144,6 +144,14 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Assistente: prazo único quando a primeira IA falha** (aguardando QA; PATCH). A reserva começava o relógio do zero:
+  se a primeira IA demorava e falhava, a soma passava dos 60 s da Vercel e aparecia um erro genérico. Agora o pedido
+  inteiro tem 30 s para começar chamadas; sem tempo para a reserva, a mensagem diz o erro da primeira IA e pede para tentar de novo.
+- **Assistente: erro da IA certa** (aguardando QA; PATCH). Quando todas as IAs falhavam, aparecia só o erro da
+  última (por exemplo "Claude sem crédito" quando quem falhou primeiro foi o Gemini). Agora aparece o da primeira,
+  citando o da reserva.
+- **Assistente: IA fixada com o modelo certo** (aguardando QA; PATCH). Quando a IA pedida não respondia e outra
+  respondia no lugar, a conversa ficava fixada na pedida com o modelo da outra. Agora só fica fixada a IA que de fato respondeu.
 - **Assistente: pergunta por qual IA em vez de trocar sozinho** (aguardando QA; PATCH, campo novo `aiChoice` em
   `/api/ai/chat`). Uma frase como "o que tenho no Google Agenda?" trocava a conversa para o Gemini. Agora, quando o
   pedido cita uma IA (Google, Gemini, Claude, Opus, Sonnet, Haiku, OpenAI…), o assistente pergunta por qual IA fazer,

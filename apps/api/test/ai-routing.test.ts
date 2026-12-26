@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FetchFn } from '../src/context.js';
 import { aiMention, choiceOnly, classify, isOnlySwitch, namedChoice } from '../src/modules/ai/router.js';
 import { createTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
-afterEach(async () => t?.close());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await t?.close();
+});
 
 interface Call {
   url: string;
@@ -200,6 +203,57 @@ describe('IA: escolha automática entre Gemini e Claude', () => {
     expect(body.model.provider).toBe('anthropic');
     expect(body.model.note).toContain('O Gemini falhou');
     expect(body.model.note).toContain('Quota exceeded');
+  });
+
+  it('a primeira IA demora e falha depois do prazo do pedido: não começa a reserva (evita estourar os 60 s da Vercel)', async () => {
+    const realNow = Date.now.bind(Date);
+    let offset = 0;
+    const { fn: base, calls } = hostFetch({
+      gemini: [{ status: 429, body: { error: { message: 'Quota exceeded' } } }],
+      anthropic: [{ body: claudeMsg([{ type: 'text', text: 'não deveria ser chamado' }]) }],
+    });
+    // a chamada ao Gemini "leva" 31 s
+    const fn: FetchFn = async (input, init) => {
+      const res = await base(input, init);
+      if (String(input).includes('generativelanguage')) offset += 31_000;
+      return res;
+    };
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    await connect('anthropic', 'sk-ant-test-key-9876');
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+
+    const res = await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'o que tenho amanhã?' } });
+    expect(res.statusCode, res.body).toBe(504);
+    expect(res.json().error.message).toContain('Quota exceeded');
+    expect(res.json().error.message).toContain('Não deu tempo de tentar outra IA');
+    expect(calls.some((c) => c.url.includes('anthropic'))).toBe(false);
+  });
+
+  it('as duas IAs falham: o erro mostrado é o da primeira, citando o da reserva', async () => {
+    const { fn } = hostFetch({
+      gemini: [{ status: 429, body: { error: { message: 'Quota exceeded' } } }],
+      anthropic: [{ status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'credit balance is too low' } } }],
+    });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    await connect('anthropic', 'sk-ant-test-key-9876');
+    const res = await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'o que tenho amanhã?' } });
+    const msg: string = res.json().error.message;
+    expect(msg.indexOf('Quota exceeded')).toBeGreaterThanOrEqual(0);
+    expect(msg).toContain('A reserva também falhou');
+    expect(msg.indexOf('Quota exceeded')).toBeLessThan(msg.indexOf('credit balance is too low'));
+  });
+
+  it('"usa o Claude e ..." com o Claude desconectado: pergunta por qual IA, avisa que o Claude não está conectado e não fixa nada', async () => {
+    const { fn, calls } = hostFetch({ gemini: [{ body: geminiText('Você não tem nada amanhã.') }] });
+    t = await createTestApp({ fetch: fn });
+    await connect('gemini', 'AIzaSy-test-key-1234');
+    const body = (await t.req({ method: 'POST', url: '/api/ai/chat', payload: { message: 'usa o Claude e me diz o que tenho amanhã' } })).json();
+    expect(calls).toHaveLength(0);
+    expect(body.reply).toContain('não está conectado');
+    expect(body.pin).toBeNull();
+    expect(body.pinChanged).toBe(false);
   });
 
   it('pedido que cita uma IA não troca sozinho: pergunta por qual IA e, com a resposta, executa o pedido nela', async () => {

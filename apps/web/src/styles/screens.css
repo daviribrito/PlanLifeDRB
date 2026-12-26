@@ -844,6 +844,44 @@
   margin-bottom: var(--s-5);
 }
 .occ-banner > div { display: grid; }
+.occ-banner .quiz-open { margin-left: auto; flex-shrink: 0; }
+
+/* ---------------------------------------------------------------- perguntas da IA (quiz de estudo) */
+.quiz-head { display: grid; gap: 2px; }
+.quiz-topic { margin: 0; font-size: var(--t-title3, 1.15rem); }
+.quiz-intro { display: grid; gap: var(--s-3); justify-items: start; }
+.quiz-level .section-title { margin-top: 0; }
+.quiz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.quiz-q {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--fill);
+}
+.quiz-q .spread { align-items: flex-start; gap: var(--s-2); }
+.quiz-q.parcial { box-shadow: inset 3px 0 0 var(--warning); }
+.quiz-q.errada { box-shadow: inset 3px 0 0 var(--danger); }
+.quiz-q.certa { box-shadow: inset 3px 0 0 var(--success); }
+.quiz-num { color: var(--label-3); min-width: 1.6em; }
+.quiz-text, .quiz-answer, .quiz-feedback { margin: 0; line-height: 1.45; }
+.quiz-feedback { color: var(--label-2); }
+.quiz-q textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  background: var(--surface);
+  resize: vertical;
+  line-height: 1.5;
+  outline: none;
+}
+.quiz-q textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 40%, transparent); }
+.quiz-key summary { cursor: pointer; color: var(--tint-text, var(--tint)); font-size: var(--t-footnote, 0.85rem); }
+.quiz-key p { margin: 4px 0 0; color: var(--label-2); }
+.quiz-tools { flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.plan-session .quiz-open { flex-shrink: 0; }
 .scope-box {
   padding: var(--s-3);
   border-radius: var(--r-md);

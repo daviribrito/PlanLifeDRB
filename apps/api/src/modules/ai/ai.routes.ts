@@ -19,6 +19,9 @@ export async function aiRoutes(app: FastifyInstance, { services, release }: { se
   await app.register(async (gated) => {
     gated.addHook('preHandler', requireFlag(release, 'assistente_ia'));
     gated.post('/chat', async (req) => ai.chat(req.user.id, req.body));
+    // Perguntas de estudo da sessão do plano (fácil, média e difícil) e a correção das respostas.
+    gated.post('/study-quiz', async (req) => ai.studyQuiz(req.user.id, req.body));
+    gated.post('/study-quiz/grade', async (req) => ai.gradeStudyQuiz(req.user.id, req.body));
     gated.get('/conversations', async (req) => ai.listConversations(req.user.id));
     gated.get('/conversations/:id', async (req) => ai.getConversation(req.user.id, (req.params as P).id));
     gated.delete('/conversations/:id', async (req, reply) => {

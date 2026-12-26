@@ -844,6 +844,44 @@
   margin-bottom: var(--s-5);
 }
 .occ-banner > div { display: grid; }
+.occ-banner .quiz-open { margin-left: auto; flex-shrink: 0; }
+
+/* ---------------------------------------------------------------- perguntas da IA (quiz de estudo) */
+.quiz-head { display: grid; gap: 2px; }
+.quiz-topic { margin: 0; font-size: var(--t-title3, 1.15rem); }
+.quiz-intro { display: grid; gap: var(--s-3); justify-items: start; }
+.quiz-level .section-title { margin-top: 0; }
+.quiz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.quiz-q {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--fill);
+}
+.quiz-q .spread { align-items: flex-start; gap: var(--s-2); }
+.quiz-q.parcial { box-shadow: inset 3px 0 0 var(--warning); }
+.quiz-q.errada { box-shadow: inset 3px 0 0 var(--danger); }
+.quiz-q.certa { box-shadow: inset 3px 0 0 var(--success); }
+.quiz-num { color: var(--label-3); min-width: 1.6em; }
+.quiz-text, .quiz-answer, .quiz-feedback { margin: 0; line-height: 1.45; }
+.quiz-feedback { color: var(--label-2); }
+.quiz-q textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  background: var(--surface);
+  resize: vertical;
+  line-height: 1.5;
+  outline: none;
+}
+.quiz-q textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 40%, transparent); }
+.quiz-key summary { cursor: pointer; color: var(--tint-text, var(--tint)); font-size: var(--t-footnote, 0.85rem); }
+.quiz-key p { margin: 4px 0 0; color: var(--label-2); }
+.quiz-tools { flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.plan-session .quiz-open { flex-shrink: 0; }
 .scope-box {
   padding: var(--s-3);
   border-radius: var(--r-md);
@@ -1495,6 +1533,17 @@ input[type='range'] { width: 100%; accent-color: var(--tint); }
   font-size: var(--t-headline);
   font-weight: 600;
 }
+.settings-subtitle {
+  margin: var(--s-4) 0 var(--s-2);
+  color: var(--label);
+  font-size: var(--t-subhead, 15px);
+  font-weight: 600;
+}
+/* Ajustes → Integrações e tela de autorização do conector (ADR 0010) */
+.list-plain { list-style: none; margin: 0; padding: 0; }
+.list-plain > li + li { border-top: 1px solid var(--separator); }
+.list-plain > li > span { min-width: 0; overflow-wrap: anywhere; }
+.oauth-page { max-width: 520px; margin-inline: auto; }
 .settings-row { padding: var(--s-3) 0; min-width: 0; }
 .settings-row:first-child { padding-top: 0; }
 .settings-row:last-child { padding-bottom: 0; }
@@ -1731,3 +1780,75 @@ input[type='range'] { width: 100%; accent-color: var(--tint); }
   .next-meta .kind { display: none; }
 }
 .gc-meta { display: flex; align-items: center; gap: 6px; }
+
+/* ---- assistente: voz e escolha de IA (ADR 0011) ---- */
+.ai-input .mic {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.ai-input .mic:hover:not(:disabled) { background: var(--fill-2, var(--fill)); color: var(--label); }
+.ai-input .mic:disabled { opacity: 0.35; cursor: default; }
+.ai-input .mic.on {
+  background: var(--c-red-ring, #e5484d);
+  color: #fff;
+  animation: mic-pulse 1.4s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-red-ring, #e5484d) 45%, transparent); }
+  50% { box-shadow: 0 0 0 8px transparent; }
+}
+.ai-pick { display: inline-flex; align-items: center; gap: 4px; }
+.ai-pick select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  max-width: 200px;
+}
+.ai-model-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 6px;
+  font-size: var(--t-caption2);
+  color: var(--label-3);
+}
+.ai-model-note svg { flex-shrink: 0; }
+.link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--tint-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-btn:hover { text-decoration: underline; }
+.ai-sub { font-size: var(--t-subhead, 15px); font-weight: 700; margin: var(--s-4) 0 var(--s-2); }
+.ai-conns { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: 8px; }
+.ai-conn { padding: 10px 12px; border-radius: var(--r-md); background: var(--fill); }
+.ai-conn .pill { margin-left: 6px; }
+.ai-conn .form { margin-top: var(--s-3); }
+.ai-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+@media (max-width: 560px) { .ai-pair { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .ai-input .mic.on { animation: none; } }
+
+/* Assistente: botões da pergunta "por qual IA?" (ADR 0011) */
+.ai-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}

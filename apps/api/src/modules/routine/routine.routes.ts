@@ -32,6 +32,12 @@ export async function routineRoutes(app: FastifyInstance, { services }: { servic
     return r.setCompleted(req.user.id, id, date, false);
   });
 
+  // Passar a sessão para outro dia (padrão: amanhã), ex.: quiz de estudo deixado em aberto
+  app.post('/events/:id/occurrences/:date/postpone', async (req) => {
+    const { id, date } = req.params as P;
+    return r.postponeOccurrence(req.user.id, id, date, req.body ?? {});
+  });
+
   // Visões de calendário
   app.get('/range', async (req) => r.range(req.user.id, req.query));
   app.get('/week', async (req) => r.week(req.user.id, (req.query as Q).date));

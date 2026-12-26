@@ -72,6 +72,11 @@ export async function truncateBusinessTables(db: Database): Promise<void> {
     'planlifedrb.event_exceptions',
     'planlifedrb.event_completions',
     'planlifedrb.ai_messages',
+    'planlifedrb.api_keys',
+    'planlifedrb.oauth_codes',
+    'planlifedrb.oauth_refresh_tokens',
+    'planlifedrb.oauth_clients',
+    'planlifedrb.ai_connections',
   ].join(', ');
 
   await db.run(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);

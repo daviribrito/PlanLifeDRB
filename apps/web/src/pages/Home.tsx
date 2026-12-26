@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarCheck, CalendarClock, CalendarRange, ChartColumn, ChartPie, Check as CheckIcon, ChevronRight, Flame, LayoutGrid, LockKeyhole, RotateCcw, Sparkle, TriangleAlert, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, CalendarClock, CalendarRange, ChartColumn, ChartPie, Check as CheckIcon, ChevronRight, Flame, LayoutGrid, LockKeyhole, RotateCcw, Sparkle, Sparkles, TriangleAlert, Wallet, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
@@ -10,6 +10,7 @@ import { HomeGrid } from '../components/HomeGrid';
 import { HabitIcon, HabitsIcon, KIND_LABEL, eventColor, tile } from '../components/icons';
 import { LivePill, PageHeader } from '../components/PageHeader';
 import { Rings } from '../components/Rings';
+import { StudyQuizSheet } from '../components/StudyQuizSheet';
 import { Bar, Check, Empty, MiniRing, Skeleton } from '../components/ui';
 import { countdown, duration, longDate, money, monthName, moneyRound, relativeDay, shortDate, toMinutes } from '../lib/format';
 import {
@@ -25,9 +26,10 @@ import {
   perDayCounts,
   previousMonth,
   topSlices,
-  weekPace,
+  habitsPace,
 } from '../lib/home-calc';
 import { NEW_WIDGETS_V2, showWidget } from '../lib/home-widgets';
+import { canQuiz } from '../lib/study-quiz';
 import { useFlag } from '../lib/useAppInfo';
 import { useHomeLayout } from '../lib/useHomeLayout';
 
@@ -51,6 +53,9 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
   const { items, commit, reset, flush } = useHomeLayout(homeLayout);
   const [editing, setEditing] = useState(false);
   const [newAnswered, setNewAnswered] = useState(() => readFlag(NEW_WIDGETS_KEY));
+  // Sessão de estudo de hoje aberta nas perguntas da IA.
+  const [quizFor, setQuizFor] = useState<Occurrence | null>(null);
+  const aiOn = useFlag('assistente_ia');
   const finishEditing = () => {
     setEditing(false);
     void flush();
@@ -81,7 +86,7 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
   const todayCount = d.routine.today.length;
   const agendaDelta = countDelta(todayCount, perDay?.[5]);
 
-  const pace = weekPace(today);
+  const pace = habitsPace(wp.habits, today);
   const habitsDelta = paceDelta(habitsPct, pace, habitsTarget);
 
   const prevMonth = previousMonth(cashflow.data, d.finance.month.month);
@@ -173,6 +178,11 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
                   <span className="t num">{o.allDay ? 'dia' : o.startTime}</span>
                   <i className="dot" style={{ background: eventColor(o) }} />
                   <span className={`grow title${o.completed ? ' done-text' : ''}`}>{o.title}</span>
+                  {aiOn && !o.completed && canQuiz(o) && (
+                    <button className="icon-btn sm ghost quiz-open" onClick={() => setQuizFor(o)} aria-label={`Perguntas da IA: ${o.title}`} title="Perguntas da IA">
+                      <Sparkles size={15} />
+                    </button>
+                  )}
                   {o.kind !== 'event' && <Check on={o.completed} color={eventColor(o)} label={`Concluir ${o.title}`} onChange={() => completeOcc.mutate(o)} />}
                 </li>
               );
@@ -567,7 +577,7 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
           tone={2}
           index={1}
           label="Hábitos na semana"
-          info={`Check-ins feitos ÷ meta da semana. "No ritmo" compara com a fração da semana já passada (${pace}% até hoje).`}
+          info={`Check-ins feitos ÷ meta da semana. "No ritmo" compara com o esperado até hoje, contando só os dias programados de cada hábito (${pace}%).`}
           value={habitsTarget ? <CountUp value={habitsPct} format={(n) => `${Math.round(n)}%`} /> : '—'}
           caption={habitsTarget ? `hoje ${d.habits.done} de ${d.habits.total}` : 'nenhum hábito com meta'}
           delta={habitsDelta}
@@ -632,6 +642,7 @@ function HomeContent({ d, homeLayout }: { d: Dashboard; homeLayout: string | nul
       )}
 
       <HomeGrid items={items} content={widgets} editing={editing} onCommit={commit} onEdit={() => setEditing(true)} />
+      {quizFor && <StudyQuizSheet occ={quizFor} onClose={() => setQuizFor(null)} />}
     </main>
   );
 }

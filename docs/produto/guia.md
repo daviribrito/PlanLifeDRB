@@ -30,10 +30,13 @@ dúvidas mais comuns.
 
 **Navegar**
 
-- **No computador**: a barra escura à esquerda (o *dock*) leva a **Início**, **Rotina**, **Hábitos**, **Finanças**,
-  **Cofre**, **Avisos** e **Ajustes**; passe o mouse sobre um ícone para ver o nome. Um ponto ao lado do sino indica
-  avisos não lidos. No topo, as **abas** levam às mesmas áreas; em telas menores aparecem três abas e o resto fica em
-  **Mais**. O número numa aba mostra o que está pendente (hábitos que faltam hoje, senhas para trocar).
+- **No computador**: aparece um menu por vez, e você escolhe qual em **Ajustes → Aparência → Menu**.
+  - **Lateral** (padrão): a barra escura à esquerda (o *dock*) leva a **Início**, **Rotina**, **Hábitos**,
+    **Finanças**, **Cofre**, **Avisos** e **Ajustes**; passe o mouse sobre um ícone para ver o nome. Um ponto ao lado
+    do sino indica avisos não lidos.
+  - **Superior**: as **abas** no topo levam às mesmas áreas; em telas menores aparecem três abas e o resto fica em
+    **Mais**. O número numa aba mostra o que está pendente (hábitos que faltam hoje, senhas para trocar). O sino de
+    **Avisos** e o botão de tema ficam ao lado do círculo com suas iniciais.
 - **No celular**: a barra escura no rodapé tem **Início**, **Rotina**, **Hábitos**, **Finanças** e **Mais**. Em
   **Mais** ficam **Cofre**, **Avisos** (com o número de não lidos), **Ajustes**, **Guia de uso**, **Versão do sistema**
   e a troca de tema.
@@ -88,8 +91,8 @@ você já fez ou "Tudo em dia hoje".
 **Números do dia** (os quatro cartões coloridos do topo). Toque no **i** de cada um para ver como é calculado.
 
 - **Agenda de hoje**: itens na agenda hoje, comparado com ontem, e quantos você concluiu.
-- **Hábitos na semana**: quanto da meta semanal de hábitos você já cumpriu, comparado com o ritmo esperado para
-  o dia da semana.
+- **Hábitos na semana**: quanto da meta semanal de hábitos você já cumpriu, comparado com o ritmo esperado até
+  hoje, contando só os dias programados de cada hábito (um hábito de segunda a sexta espera 2 de 5 na terça).
 - **Saldo do mês**: entradas menos saídas lançadas no mês (inclusive as com data mais adiante no mês), comparado com
   o mês anterior.
 - **Gastos do mês**: total de saídas lançadas no mês (mesma regra), comparado com o mês anterior, e a categoria em que
@@ -121,7 +124,8 @@ Cartões:
 
 **Como fazer**
 
-- Trocar entre tema claro e escuro rapidamente: botão de sol/lua no fim do dock (no celular, em **Mais**).
+- Trocar entre tema claro e escuro rapidamente: botão de sol/lua no fim do dock, ou ao lado das suas iniciais com o
+  menu superior (no celular, em **Mais**).
 - Ir para seus ajustes: toque no círculo com suas iniciais, no canto superior direito.
 
 <!-- anim: anéis da meta da semana preenchendo ao carregar -->
@@ -205,6 +209,22 @@ Início). Em **Editar** você troca o nome e a descrição; as sessões com o no
 
 Excluir um plano (lixeira ao lado dele, ou **Excluir plano** dentro dele) pede confirmação, porque remove também todas
 as sessões dele da agenda.
+
+<!-- flag: assistente_ia -->
+**Perguntas da IA no dia de estudo:** numa sessão de estudo (de um plano ou do tipo Estudo), toque em **Perguntas da
+IA**. Ele aparece no evento, nas sessões de hoje e atrasadas do plano e, no Início, no ícone de brilho ao lado da sessão
+de hoje. A IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema do dia (por exemplo, "Servidor
+SQL") e você responde em cada caixa. Em **Corrigir respostas**, ela diz o que ficou certo, parcial ou errado, com uma
+frase do que faltou e o gabarito. Para passar: 11 de 15 e pelo menos 3 das 5 difíceis (parcial vale meia).
+
+Depois disso a decisão é sua:
+- **Concluir sessão:** marca como feita, tendo passado ou não.
+- **Responder de novo as que errei:** revisa e corrige só as que faltaram.
+- **Deixar para amanhã:** a sessão fica em aberto e passa para o dia seguinte, com as perguntas e respostas junto;
+  o resto do plano segue igual.
+
+As perguntas em andamento ficam salvas neste aparelho até você concluir a sessão.
+<!-- /flag -->
 
 <!-- anim: sessões de um plano de estudos "caindo" na grade da semana -->
 
@@ -390,13 +410,35 @@ Converse em português e o assistente **faz** por você: cria eventos e planos d
 marca hábitos como feitos, lança gastos, cria metas e orçamentos, simula investimentos e responde sobre sua
 agenda e suas finanças.
 
-**Conectar uma IA (uma vez)**
+**Conectar as IAs (uma vez)**
 
-1. **Ajustes → Assistente de IA**.
-2. Escolha o provedor: **Google Gemini** ou um **compatível com OpenAI**.
-3. Cole a chave de API (o link para obter a chave aparece abaixo do campo) e, se quiser, escolha o modelo e a
-   criatividade.
-4. **Salvar** e depois **Testar conexão**.
+1. **Ajustes → Assistente de IA → IAs conectadas**.
+2. Em **Gemini** (tem uso gratuito), **Claude** ou **OpenAI**, toque em **Conectar**, cole a chave de API (o link
+   para obter a chave aparece abaixo do campo) e, se quiser, escolha o modelo.
+3. **Salvar** e depois **Testar**. Pode conectar mais de uma.
+
+**Qual IA responde**
+
+No modo **Automático** (padrão), o assistente olha o pedido antes de enviar:
+
+- **Pedidos simples** (criar, mover ou apagar um evento, marcar um hábito, lançar um gasto, consultar a agenda) vão
+  para o **Gemini**.
+- **Pedidos complexos** (plano de estudos, organizar a semana, análises, simulações, várias ações de uma vez) vão
+  para o **Claude**.
+
+Abaixo de cada resposta aparece qual IA respondeu e por quê. Para trocar na hora, diga ou escreva **"usa o Claude"**,
+**"muda pro Opus"** ou **"volta pro Gemini"**, ou escolha a IA no topo do painel; **"volta pro automático"** desfaz.
+Se o pedido citar uma IA no meio da frase (por exemplo, "queria saber no Google como…"), o assistente não troca
+sozinho: pergunta por qual IA fazer, com botões, e você responde tocando, escrevendo ou falando ("pelo Claude").
+Em Ajustes dá para escolher quem atende cada tipo de pedido ou fixar sempre a mesma IA. Se a IA escolhida falhar
+antes de fazer qualquer coisa (por exemplo, limite do plano gratuito), o assistente tenta outra conectada e avisa.
+
+**Falar com o assistente**
+
+Toque no **microfone** ao lado de Enviar e fale o pedido; o texto aparece enquanto você fala e é enviado quando você
+para. A resposta é lida em voz alta, começando por qual IA foi usada. O ícone de alto-falante no topo do painel liga
+ou desliga a leitura das respostas escritas. A voz usa o reconhecimento do próprio navegador (Chrome, Edge ou Safari;
+na primeira vez ele pede permissão para o microfone).
 
 **Usar**
 
@@ -422,10 +464,13 @@ conversas anteriores.
 - **Aparência**: tema **Sistema**, **Claro** ou **Escuro**, e a **paleta** de cores: **Mono** (preto e branco,
   padrão), **Pastel**, **Ocean** ou **Sage**. A paleta muda o acento, o fundo e os cartões do topo do Início; as
   cores de alerta e de cada área (como o laranja do Cofre) continuam as mesmas.
+  Em **Menu**, escolha **Lateral** (o dock à esquerda) ou **Superior** (abas no topo) para o computador; no celular a
+  barra do rodapé não muda.
 - **Conta**: trocar a senha de login e **Sair**. Depois de 5 erros na senha atual em 15 minutos, a troca e o login
   ficam bloqueados por alguns minutos.
 <!-- flag: assistente_ia -->
-- **Assistente de IA**: provedor, modelo, chave e criatividade.
+- **Assistente de IA**: as IAs conectadas (modelo e chave de cada uma), qual IA responde cada tipo de pedido e a
+  criatividade.
 <!-- /flag -->
 - **Cofre de senhas**: prazo para avisar a troca de senhas. Além do prazo de troca, aqui você vê quantos códigos de
   recuperação restam e pode **gerar novos códigos** (se o Cofre estiver trancado, você destranca primeiro). Na
@@ -503,6 +548,12 @@ acabou de criar"), ou altere direto na Rotina, em Hábitos ou em Finanças.
 
 Ainda não há um provedor configurado. Vá em **Ajustes → Assistente de IA**, cole a chave e toque em **Salvar**.
 Use **Testar conexão** para confirmar.
+
+### Qual IA do assistente cria as perguntas do dia de estudo?
+
+A IA de **pedidos complexos** escolhida em Ajustes (o Claude, no padrão) ou a IA fixa, se você fixou uma. Se ela
+falhar, o app tenta outra IA conectada e avisa embaixo das perguntas. Sem nenhuma IA conectada, aparece o aviso para
+conectar em **Ajustes → Assistente de IA**.
 <!-- /flag -->
 
 ### Como funciona a meta semanal em porcentagem?
@@ -550,7 +601,8 @@ navegador. Entrando em outro computador ou no celular, o Início aparece do mesm
 
 ### E o tema escuro e a paleta, também acompanham a conta?
 
-Não. O tema (Sistema, Claro ou Escuro) e a paleta (Mono, Pastel, Ocean ou Sage) ficam salvos **em cada aparelho**,
+Não. O tema (Sistema, Claro ou Escuro), a paleta (Mono, Pastel, Ocean ou Sage) e o menu (Lateral ou Superior) ficam
+salvos **em cada aparelho**,
 para você poder usar escuro no celular e claro no computador, por exemplo.
 
 ### Por que um aviso chegou no horário errado?

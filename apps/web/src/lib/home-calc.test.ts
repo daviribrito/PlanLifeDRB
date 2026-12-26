@@ -16,6 +16,7 @@ import {
   slotOf,
   topSlices,
   weekPace,
+  habitsPace,
 } from './home-calc';
 
 const finite = (v: unknown) => JSON.stringify(v).match(/NaN|Infinity|null(?=[,}\]])/) === null;
@@ -61,6 +62,14 @@ describe('perDayCounts', () => {
 });
 
 describe('Hábitos na semana', () => {
+  it('habitsPace: conta os dias programados (seg a sex na terça = 40%); sem expected cai em weekPace', () => {
+    expect(habitsPace([{ target: 5, expected: 2 }], '2026-12-22')).toBe(40);
+    expect(habitsPace([{ target: 5, expected: 2 }, { target: 3, expected: 1 }], '2026-12-22')).toBe(38);
+    expect(habitsPace([{ target: 5, expected: 5 }], '2026-12-27')).toBe(100); // domingo, semana cumprida
+    expect(habitsPace([{ target: 5 }], '2026-12-22')).toBe(weekPace('2026-12-22'));
+    expect(habitsPace([], '2026-12-22')).toBe(weekPace('2026-12-22'));
+  });
+
   it('weekPace: seg 14%, qui 57%, dom 100%', () => {
     expect(weekPace('2026-11-30')).toBe(14); // segunda
     expect(weekPace('2026-12-03')).toBe(57); // quinta

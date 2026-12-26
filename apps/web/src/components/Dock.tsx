@@ -6,15 +6,17 @@ import { useTheme } from '../lib/theme';
 import { DOCS_NAV, isActive, NOTIFICATIONS_NAV, PRIMARY_NAV, SETTINGS_NAV, type NavItem } from './nav';
 import { Sheet } from './ui';
 
-function useUnread() {
+/** Avisos não lidos (o dock e, no menu superior, a barra de cima leem a mesma chave de cache). */
+export function useUnread() {
   const count = useApi<{ unread: number; critical: number }>('/notifications/count', { refetchInterval: 30_000 });
   return count.data?.unread ?? 0;
 }
 
 /**
- * Navegação fixa. ≥ 1024px: pílula de tinta vertical na borda esquerda (ícones de 44px, dica ao lado
+ * Navegação fixa. ≥ 1024px, com o menu "lateral" (padrão; Ajustes → Aparência): pílula de tinta vertical na borda esquerda (ícones de 44px, dica ao lado
  * no hover/foco, ponto na página atual, sino com bolinha e tema por último). < 1024px: barra
- * horizontal flutuante no rodapé com "Mais" (folha com as demais páginas). O CSS mostra uma ou outra.
+ * horizontal flutuante no rodapé com "Mais" (folha com as demais páginas). O CSS mostra uma ou outra; com o
+ * menu "superior" o dock some e a barra de cima assume (shell.css, [data-nav]).
  */
 export function Dock() {
   const unread = useUnread();

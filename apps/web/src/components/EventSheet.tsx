@@ -1,11 +1,14 @@
-import { Trash2 } from 'lucide-react';
+import { Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { useAction, useApi } from '../api/hooks';
 import type { EventDef, EventKind, Occurrence, Recurrence } from '../api/types';
 import { brDate, shortDate, toMinutes, weekdayOf } from '../lib/format';
 import { recurrenceSummary } from '../lib/routine-calc';
+import { canQuiz } from '../lib/study-quiz';
+import { useFlag } from '../lib/useAppInfo';
 import { COLOR_CHOICES, KIND_LABEL, eventColor } from './icons';
+import { StudyQuizSheet } from './StudyQuizSheet';
 import { Check, DayPicker, Segmented, Sheet, Switch } from './ui';
 
 export interface EventDraft {
@@ -60,6 +63,9 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft; onClose: () 
     description: '',
   }));
   const [error, setError] = useState('');
+  // Sessão de estudo: perguntas da IA sobre o tema (só com o assistente ligado).
+  const [quiz, setQuiz] = useState(false);
+  const aiOn = useFlag('assistente_ia');
 
   useEffect(() => {
     if (!def || !occ) return;
@@ -137,6 +143,8 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft; onClose: () 
 
   const color = form.color || eventColor({ color: null, kind: form.kind });
 
+  if (quiz && occ) return <StudyQuizSheet occ={occ} onClose={onClose} onBack={() => setQuiz(false)} />;
+
   return (
     <Sheet
       title={def ? 'Evento' : 'Novo evento'}
@@ -168,6 +176,11 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft; onClose: () 
               {occ.habitId && ' · ligado a um hábito'}
             </span>
           </div>
+          {aiOn && canQuiz(occ) && (
+            <button type="button" className="btn sm quiz-open" onClick={() => setQuiz(true)}>
+              <Sparkles size={14} /> Perguntas da IA
+            </button>
+          )}
         </div>
       )}
 

@@ -21,6 +21,8 @@ const FinancePage = lazy(() => import('./pages/Finance').then((m) => ({ default:
 const HabitsPage = lazy(() => import('./pages/Habits').then((m) => ({ default: m.HabitsPage })));
 const NotificationsPage = lazy(() => import('./pages/Notifications').then((m) => ({ default: m.NotificationsPage })));
 const VaultPage = lazy(() => import('./pages/Vault').then((m) => ({ default: m.VaultPage })));
+// Tela de autorização do conector (ADR 0010): só quem conecta um app abre.
+const OAuthAuthorizePage = lazy(() => import('./pages/OAuthAuthorize').then((m) => ({ default: m.OAuthAuthorizePage })));
 
 /** Página lazy: esqueleto com o título enquanto o chunk baixa; falha de carga vira aviso com "Recarregar". */
 function LazyRoute({ title, children }: { title: string; children: ReactNode }) {
@@ -160,6 +162,14 @@ function AuthedApp() {
           }
         />
         <Route path="/config" element={<SettingsPage />} />
+        <Route
+          path="/oauth/authorize"
+          element={
+            <LazyRoute title="Conectar app">
+              <OAuthAuthorizePage />
+            </LazyRoute>
+          }
+        />
         <Route
           path="/version"
           element={

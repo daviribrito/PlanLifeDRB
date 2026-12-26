@@ -402,6 +402,43 @@
 .tabs-menu a:hover { background: var(--fill); text-decoration: none; }
 .tabs-menu a.active { background: var(--tint-soft); color: var(--tint-text); }
 
+/* lado direito: avatar e, no menu superior, sino e tema. Sempre na última coluna (com ou sem as abas no meio). */
+.topbar-end {
+  grid-column: -2 / -1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.topbar-actions { display: none; }
+@media (min-width: 1024px) {
+  .topbar-actions { display: flex; gap: 4px; }
+}
+.topbar-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.topbar-btn:hover { background: var(--fill); color: var(--label); text-decoration: none; }
+.topbar-btn.active { background: var(--tint-soft); color: var(--tint-text); }
+.topbar-btn .dock-dot { top: 8px; right: 8px; box-shadow: 0 0 0 2px var(--bg); }
+
+/* Menu no computador (Ajustes → Aparência, <html data-nav>): só um aparece. Sem o atributo vale o lateral. */
+@media (min-width: 1024px) {
+  :root:not([data-nav='superior']) .tabs-wrap { display: none; }
+  :root[data-nav='superior'] .dock { display: none; }
+  :root[data-nav='superior'] .app { padding-left: 0; }
+}
+
 @media (max-width: 1023px) {
   .topbar { grid-template-columns: 1fr auto; padding: 14px var(--s-6) 0; }
 }
@@ -523,7 +560,10 @@
   margin-bottom: var(--s-2);
   font-weight: 600;
 }
-.palette-picker .hint {
+.nav-picker .spread { flex-wrap: wrap; min-height: 44px; }
+.nav-picker .hint { margin-bottom: 0; }
+.palette-picker .hint,
+.nav-picker .hint {
   margin-top: var(--s-2);
   font-size: var(--t-footnote);
   font-weight: 500;

@@ -41,6 +41,11 @@ export interface AppConfig {
   rateLimitIpPerMin: number;
   rateLimitUserPerMin: number;
   rateLimitAiPerMin: number;
+  /**
+   * Endereço público do app (ex.: https://plan-life-drb.vercel.app), usado no OAuth e no MCP (ADR 0010).
+   * Vazio ⇒ deduzido de cada requisição (Host e X-Forwarded-Proto que a Vercel preenche).
+   */
+  publicUrl: string;
 }
 
 /** Lê o segredo da aplicação do ambiente ou cria um persistente ao lado do banco. */
@@ -95,6 +100,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     rateLimitIpPerMin: Number(env.RATE_LIMIT_IP_PER_MIN ?? 120),
     rateLimitUserPerMin: Number(env.RATE_LIMIT_USER_PER_MIN ?? 300),
     rateLimitAiPerMin: Number(env.RATE_LIMIT_AI_PER_MIN ?? 10),
+    publicUrl: (env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
     ...overrides,
   };
 }

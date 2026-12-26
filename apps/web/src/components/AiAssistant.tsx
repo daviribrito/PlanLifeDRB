@@ -13,6 +13,8 @@ interface Msg {
   actions?: AiAction[];
   error?: boolean;
   model?: AiModelInfo | null;
+  /** Pergunta "por qual IA?": cada botão envia a resposta pronta (também vale digitar ou falar). */
+  choices?: { label: string; answer: string }[];
 }
 
 type Pin = { provider: AiProviderId; model: string } | null;
@@ -126,7 +128,7 @@ export function AiAssistant() {
       });
       setConversationId(r.conversationId);
       if (r.pinChanged) setPin(r.pin);
-      setMsgs((m) => [...m, { role: 'assistant', content: r.reply, actions: r.actions.filter((a) => a.mutates || !a.ok), model: r.model }]);
+      setMsgs((m) => [...m, { role: 'assistant', content: r.reply, actions: r.actions.filter((a) => a.mutates || !a.ok), model: r.model, choices: r.aiChoice?.options }]);
       if (r.changedData) queryClient.invalidateQueries();
       // Falou com o assistente: ele responde falando (dizendo antes qual IA usou).
       if ((opts.voice || voiceOut) && canSpeak()) speak(`${spokenModelNote(r.model)} ${r.reply}`.trim());
@@ -285,6 +287,15 @@ export function AiAssistant() {
                   <div key={i} className={`bubble ${m.role}${m.error ? ' error' : ''}`}>
                     <p>{m.content}</p>
                     {m.model && <ModelNote model={m.model} connected={connected.map((c) => c.provider)} onSwitch={(p) => choosePin(p)} />}
+                    {m.choices && m.choices.length > 0 && i === msgs.length - 1 && (
+                      <div className="ai-choices" role="group" aria-label="Por qual IA fazer este pedido">
+                        {m.choices.map((c) => (
+                          <button key={c.answer} type="button" className="btn glass sm" disabled={busy} onClick={() => send(c.answer)}>
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {m.actions && m.actions.length > 0 && (
                       <ul className="ai-actions">
                         {m.actions.map((a, j) => (

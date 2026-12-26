@@ -135,6 +135,8 @@ export interface Habit {
     thisWeek: { done: number; target: number; percent: number };
   };
   linkedEventId: string | null;
+  /** Quanto da meta desta semana já era esperado até hoje (dias programados que já chegaram); base do ritmo. */
+  weekExpected?: number;
 }
 
 export interface HabitHistory {
@@ -174,7 +176,7 @@ export interface WeekProgress {
   weekStart: string;
   weekEnd: string;
   overall: { done: number; target: number; percent: number };
-  habits: { habitId: string; name: string; icon: string | null; color: string | null; done: number; target: number; percent: number }[];
+  habits: { habitId: string; name: string; icon: string | null; color: string | null; done: number; target: number; percent: number; expected?: number }[];
   recurring: { eventId: string; title: string; kind: string; color: string | null; done: number; total: number; percent: number }[];
 }
 
@@ -400,6 +402,8 @@ export interface AiChatResponse {
   pin: { provider: AiProviderId; model: string } | null;
   /** A mensagem trocou a IA da conversa (o painel atualiza o seletor) */
   pinChanged: boolean;
+  /** O pedido citou uma IA ("no Google", "usa o Claude e…"): o assistente pergunta por qual IA fazer. */
+  aiChoice?: { options: { label: string; answer: string }[] } | null;
 }
 
 export interface AiConversation {

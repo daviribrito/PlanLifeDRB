@@ -150,6 +150,24 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Assistente: prazo único quando a primeira IA falha** (aguardando QA; PATCH). A reserva começava o relógio do zero:
+  se a primeira IA demorava e falhava, a soma passava dos 60 s da Vercel e aparecia um erro genérico. Agora o pedido
+  inteiro tem 30 s para começar chamadas; sem tempo para a reserva, a mensagem diz o erro da primeira IA e pede para tentar de novo.
+- **Assistente: erro da IA certa** (aguardando QA; PATCH). Quando todas as IAs falhavam, aparecia só o erro da
+  última (por exemplo "Claude sem crédito" quando quem falhou primeiro foi o Gemini). Agora aparece o da primeira,
+  citando o da reserva.
+- **Assistente: IA fixada com o modelo certo** (aguardando QA; PATCH). Quando a IA pedida não respondia e outra
+  respondia no lugar, a conversa ficava fixada na pedida com o modelo da outra. Agora só fica fixada a IA que de fato respondeu.
+- **Assistente: pergunta por qual IA em vez de trocar sozinho** (aguardando QA; PATCH, campo novo `aiChoice` em
+  `/api/ai/chat`). Uma frase como "o que tenho no Google Agenda?" trocava a conversa para o Gemini. Agora, quando o
+  pedido cita uma IA (Google, Gemini, Claude, Opus, Sonnet, Haiku, OpenAI…), o assistente pergunta por qual IA fazer,
+  com botões; a resposta, tocada, digitada ou falada, executa o pedido nela. "Usa o Claude" sozinho continua trocando na hora.
+- **Assistente: conversa reaberta começa no automático** (aguardando QA; PATCH, só front). Ao abrir uma conversa
+  anterior, a IA fixada na conversa que estava aberta continuava valendo nela.
+- **Hábitos: ritmo esperado pelos dias programados** (aguardando QA; PATCH, campo novo `weekExpected` em `/api/habits`
+  e `expected` em `weekProgress.habits` do `/api/dashboard`). O selo de ritmo contava os 7 dias corridos da semana para
+  qualquer hábito; um hábito de segunda a sexta, na terça, esperava 29%. Agora conta os dias programados (40%), no
+  Início e em Hábitos.
 - **Início não mostrava plano que ainda vai começar** (aguardando QA; PATCH). O card só listava planos com a data de
   hoje dentro do período; um plano criado hoje com a 1ª sessão amanhã sumia. Agora aparece como "a começar", e os em
   andamento mostram sessões feitas/total. O detalhe de um plano com mais de 366 dias também não dá mais erro.

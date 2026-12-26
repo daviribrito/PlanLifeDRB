@@ -91,8 +91,8 @@ você já fez ou "Tudo em dia hoje".
 **Números do dia** (os quatro cartões coloridos do topo). Toque no **i** de cada um para ver como é calculado.
 
 - **Agenda de hoje**: itens na agenda hoje, comparado com ontem, e quantos você concluiu.
-- **Hábitos na semana**: quanto da meta semanal de hábitos você já cumpriu, comparado com o ritmo esperado para
-  o dia da semana.
+- **Hábitos na semana**: quanto da meta semanal de hábitos você já cumpriu, comparado com o ritmo esperado até
+  hoje, contando só os dias programados de cada hábito (um hábito de segunda a sexta espera 2 de 5 na terça).
 - **Saldo do mês**: entradas menos saídas lançadas no mês (inclusive as com data mais adiante no mês), comparado com
   o mês anterior.
 - **Gastos do mês**: total de saídas lançadas no mês (mesma regra), comparado com o mês anterior, e a categoria em que
@@ -428,6 +428,8 @@ No modo **Automático** (padrão), o assistente olha o pedido antes de enviar:
 
 Abaixo de cada resposta aparece qual IA respondeu e por quê. Para trocar na hora, diga ou escreva **"usa o Claude"**,
 **"muda pro Opus"** ou **"volta pro Gemini"**, ou escolha a IA no topo do painel; **"volta pro automático"** desfaz.
+Se o pedido citar uma IA no meio da frase (por exemplo, "queria saber no Google como…"), o assistente não troca
+sozinho: pergunta por qual IA fazer, com botões, e você responde tocando, escrevendo ou falando ("pelo Claude").
 Em Ajustes dá para escolher quem atende cada tipo de pedido ou fixar sempre a mesma IA. Se a IA escolhida falhar
 antes de fazer qualquer coisa (por exemplo, limite do plano gratuito), o assistente tenta outra conectada e avisa.
 

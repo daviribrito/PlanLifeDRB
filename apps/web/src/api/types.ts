@@ -402,6 +402,8 @@ export interface AiChatResponse {
   pin: { provider: AiProviderId; model: string } | null;
   /** A mensagem trocou a IA da conversa (o painel atualiza o seletor) */
   pinChanged: boolean;
+  /** O pedido citou uma IA ("no Google", "usa o Claude e…"): o assistente pergunta por qual IA fazer. */
+  aiChoice?: { options: { label: string; answer: string }[] } | null;
 }
 
 export interface AiConversation {

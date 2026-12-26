@@ -1806,3 +1806,11 @@ input[type='range'] { width: 100%; accent-color: var(--tint); }
 .ai-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 @media (max-width: 560px) { .ai-pair { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .ai-input .mic.on { animation: none; } }
+
+/* Assistente: botões da pergunta "por qual IA?" (ADR 0011) */
+.ai-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}

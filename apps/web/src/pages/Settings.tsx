@@ -7,11 +7,13 @@ import type { AiProvider, AiSettings, User, VaultStatus } from '../api/types';
 import { tile } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { toast } from '../components/Toast';
+import { IntegrationsSection } from '../components/integrations/IntegrationsSection';
 import { Segmented } from '../components/ui';
 import { RegenerateCodesSheet } from '../components/vault/RegenerateCodesSheet';
 import { ResetVaultSheet } from '../components/vault/ResetVaultSheet';
 import type { VaultNavState } from '../components/vault/vault-state';
 import { canViewCodeDocs } from '../lib/docs-access';
+import { NAV_LAYOUTS, useNavLayout } from '../lib/nav-layout';
 import { PALETTES, usePalette, useTheme } from '../lib/theme';
 import { FRONT_INFO, useFlag } from '../lib/useAppInfo';
 import { RECOVERY_CODE_COUNT } from '../lib/vault-recovery';
@@ -26,7 +28,7 @@ export function SettingsPage() {
   const me = useApi<User>('/auth/me');
   return (
     <main className="page settings">
-      <PageHeader title="Ajustes" sub={aiOff ? 'Perfil, aparência e segurança' : 'Perfil, aparência, assistente de IA e segurança'} />
+      <PageHeader title="Ajustes" sub={aiOff ? 'Perfil, aparência, segurança e integrações' : 'Perfil, aparência, assistente de IA, segurança e integrações'} />
       <div className="settings-grid">
         <div className="stack">
           <ProfileSection />
@@ -36,6 +38,7 @@ export function SettingsPage() {
         <div className="stack">
           {!aiOff && <AiSection />}
           <VaultSection />
+          <IntegrationsSection />
         </div>
       </div>
       <p className="footnote secondary" style={{ marginTop: 'var(--s-6)', textAlign: 'center' }}>
@@ -109,6 +112,7 @@ function ProfileSection() {
 function AppearanceSection() {
   const { theme, set, setSystem, isSystem } = useTheme();
   const [palette, setPalette] = usePalette();
+  const [nav, setNav] = useNavLayout();
   // O tema também muda pelo botão do dock: o modo exibido acompanha (exceto "Sistema", escolha explícita).
   const [system, setSystemMode] = useState(isSystem());
   const mode: 'system' | 'light' | 'dark' = system && isSystem() ? 'system' : theme;
@@ -130,6 +134,16 @@ function AppearanceSection() {
             { value: 'dark', label: 'Escuro' },
           ]}
         />
+      </div>
+      <div className="settings-row nav-picker">
+        <div className="spread">
+          <span>Menu</span>
+          <Segmented label="Menu" value={nav} onChange={setNav} options={NAV_LAYOUTS} />
+        </div>
+        <p className="hint">
+          No computador aparece só o menu escolhido: lateral (à esquerda) ou superior (abas no topo). No celular a barra do rodapé
+          continua igual. Fica salvo neste aparelho.
+        </p>
       </div>
       <fieldset className="settings-row palette-picker">
         <legend>Paleta</legend>
@@ -199,77 +213,188 @@ function AccountSection() {
   );
 }
 
+const ROUTING_LABEL: Record<string, string> = { auto: 'Automático', gemini: 'Sempre o Gemini', anthropic: 'Sempre o Claude', openai: 'Sempre a OpenAI' };
+
+/**
+ * Assistente de IA (ADR 0011): uma conexão por IA (Gemini, Claude, OpenAI) e a regra de escolha.
+ * No automático, pedidos simples vão a uma IA (padrão: Gemini gratuito) e os complexos a outra (padrão: Claude).
+ */
 function AiSection() {
   const providers = useApi<AiProvider[]>('/ai/providers');
   const settings = useApi<AiSettings>('/ai/settings');
-  const [f, setF] = useState({ provider: 'gemini' as 'gemini' | 'openai', model: '', apiKey: '', baseUrl: '', temperature: 0.4 });
+  const s = settings.data;
+  const [temperature, setTemperature] = useState(0.4);
+  useEffect(() => {
+    if (s) setTemperature(s.temperature);
+  }, [s]);
+  const prefs = useAction((body: Record<string, unknown>) => api('/ai/settings', { method: 'PUT', body }), { success: 'Preferências da IA salvas' });
+  const connected = (s?.connections ?? []).filter((c) => c.configured);
+  const nameOf = (id: string) => providers.data?.find((p) => p.id === id)?.label ?? id;
+  return (
+    <Section icon={<Sparkles size={16} />} title="Assistente de IA" color="var(--c-routine)">
+      <p className="footnote secondary" style={{ marginBottom: 16 }}>
+        O assistente cria rotinas, planos de estudo, hábitos e lançamentos pelo chat e por voz. Ele não tem acesso ao cofre de senhas.
+      </p>
+
+      <h3 className="ai-sub">IAs conectadas</h3>
+      <ul className="ai-conns">
+        {(providers.data ?? []).map((p) => (
+          <AiConnectionRow key={p.id} meta={p} conn={s?.connections.find((c) => c.provider === p.id)} />
+        ))}
+      </ul>
+
+      <h3 className="ai-sub">Qual IA responde</h3>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          prefs.mutate({ temperature });
+        }}
+      >
+        <label className="field">
+          <span>Escolha</span>
+          <select value={s?.routing ?? 'auto'} onChange={(e) => prefs.mutate({ routing: e.target.value })} disabled={!s}>
+            {['auto', ...(providers.data ?? []).map((p) => p.id)].map((id) => (
+              <option key={id} value={id}>
+                {ROUTING_LABEL[id]}
+              </option>
+            ))}
+          </select>
+          <span className="hint">
+            {s?.routing === 'auto' || !s
+              ? 'No automático, o assistente avisa na conversa qual IA usou e por quê. Para trocar na hora, diga “usa o Claude” ou “volta pro Gemini”.'
+              : `Todas as mensagens vão para ${nameOf(s.routing)}, a não ser que você escolha outra IA no painel da conversa.`}
+          </span>
+        </label>
+        {(s?.routing ?? 'auto') === 'auto' && (
+          <div className="ai-pair">
+            <label className="field">
+              <span>Pedidos simples</span>
+              <select value={s?.simpleProvider ?? 'gemini'} onChange={(e) => prefs.mutate({ simpleProvider: e.target.value })} disabled={!s}>
+                {(providers.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                    {p.free ? ' (gratuito)' : ''}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">Criar ou mover um evento, marcar hábito, lançar gasto.</span>
+            </label>
+            <label className="field">
+              <span>Pedidos complexos</span>
+              <select value={s?.complexProvider ?? 'anthropic'} onChange={(e) => prefs.mutate({ complexProvider: e.target.value })} disabled={!s}>
+                {(providers.data ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">Planos de estudo, organizar a semana, análises.</span>
+            </label>
+          </div>
+        )}
+        {connected.length > 0 && s && !connected.some((c) => c.provider === s.complexProvider) && s.routing === 'auto' && (
+          <p className="footnote secondary">
+            {nameOf(s.complexProvider)} ainda não está conectado: os pedidos complexos vão para {connected.map((c) => c.name).join(' ou ')} até você conectar.
+          </p>
+        )}
+        <label className="field">
+          <span className="spread">
+            Criatividade <b className="num">{temperature.toFixed(1)}</b>
+          </span>
+          <input type="range" min={0} max={1.2} step={0.1} value={temperature} onChange={(e) => setTemperature(Number(e.target.value))} />
+          <span className="hint">Vale para o Gemini e a OpenAI. O Claude ajusta sozinho.</span>
+        </label>
+        <div className="hstack">
+          <button className="btn primary" disabled={prefs.isPending || !s}>
+            Salvar
+          </button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+/** Uma IA: modelo, chave (cifrada no servidor), testar e desconectar. */
+function AiConnectionRow({ meta, conn }: { meta: AiProvider; conn?: AiSettings['connections'][number] }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ model: '', apiKey: '', baseUrl: '' });
   const [testing, setTesting] = useState(false);
   useEffect(() => {
-    const s = settings.data;
-    if (s?.provider) setF({ provider: s.provider, model: s.model ?? '', apiKey: '', baseUrl: s.baseUrl ?? '', temperature: s.temperature });
-  }, [settings.data]);
-  const meta = providers.data?.find((p) => p.id === f.provider);
+    setF({ model: conn?.model ?? '', apiKey: '', baseUrl: conn?.baseUrl ?? '' });
+  }, [conn?.model, conn?.baseUrl]);
   const save = useAction(
     () =>
       api('/ai/settings', {
         method: 'PUT',
         body: {
-          provider: f.provider,
+          provider: meta.id,
           ...(f.model ? { model: f.model } : {}),
           ...(f.apiKey ? { apiKey: f.apiKey } : {}),
-          baseUrl: f.provider === 'openai' && f.baseUrl ? f.baseUrl : null,
-          temperature: f.temperature,
+          baseUrl: meta.id === 'openai' && f.baseUrl ? f.baseUrl : null,
         },
       }),
-    { success: 'Configuração da IA salva', onSuccess: () => setF((x) => ({ ...x, apiKey: '' })) },
+    {
+      success: `${meta.label} salvo`,
+      onSuccess: () => {
+        setF((x) => ({ ...x, apiKey: '' }));
+        setOpen(false);
+      },
+    },
   );
+  const remove = useAction(() => api(`/ai/connections/${meta.id}`, { method: 'DELETE' }), { success: `${meta.label} desconectado` });
   async function test() {
     setTesting(true);
     try {
-      const r = await api<{ reply: string; latencyMs: number }>('/ai/settings/test', { method: 'POST' });
-      toast(`Conectado (${r.latencyMs} ms): “${r.reply}”`);
+      const r = await api<{ reply: string; latencyMs: number }>('/ai/settings/test', { method: 'POST', body: { provider: meta.id } });
+      toast(`${meta.label} conectado (${r.latencyMs} ms): “${r.reply}”`);
     } catch (e) {
       toast(errorMessage(e), 'error');
     } finally {
       setTesting(false);
     }
   }
-  const s = settings.data;
   return (
-    <Section icon={<Sparkles size={16} />} title="Assistente de IA" color="var(--c-routine)">
-      <p className="footnote secondary" style={{ marginBottom: 16 }}>
-        O assistente cria rotinas, planos de estudo, hábitos e lançamentos pelo chat. Ele não tem acesso ao cofre de senhas.
-      </p>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(undefined);
-        }}
-      >
-        <label className="field">
-          <span>Provedor</span>
-          <select value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as typeof f.provider, model: '', apiKey: '' })}>
-            {(providers.data ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Modelo</span>
-          <input list="ai-models" value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={meta?.defaultModel} />
-          <datalist id="ai-models">
-            {meta?.suggestedModels.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
-        </label>
-        <label className="field">
-          <span>Chave de API {s?.hasApiKey && s.provider === f.provider && <span className="pill green">salva {s.apiKeyPreview}</span>}</span>
-          <input type="password" value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} placeholder={s?.hasApiKey && s.provider === f.provider ? 'Deixe vazio para manter a atual' : 'Cole aqui o token'} autoComplete="off" />
-          {meta && (
+    <li className="ai-conn">
+      <div className="spread">
+        <div>
+          <strong>{meta.label}</strong>
+          {meta.free && <span className="pill green">gratuito</span>}
+          <div className="caption secondary">
+            {conn?.configured ? `${conn.model}${conn.apiKeyPreview ? ` · chave ${conn.apiKeyPreview}` : ''}` : 'Não conectado'}
+          </div>
+        </div>
+        <div className="hstack">
+          {conn?.configured && (
+            <button type="button" className="btn sm" onClick={test} disabled={testing}>
+              {testing ? <span className="spinner" /> : 'Testar'}
+            </button>
+          )}
+          <button type="button" className="btn sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            {conn ? 'Editar' : 'Conectar'}
+          </button>
+        </div>
+      </div>
+      {open && (
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(undefined);
+          }}
+        >
+          <label className="field">
+            <span>Modelo</span>
+            <input list={`ai-models-${meta.id}`} value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={meta.defaultModel} />
+            <datalist id={`ai-models-${meta.id}`}>
+              {meta.suggestedModels.map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </label>
+          <label className="field">
+            <span>Chave de API {conn?.hasApiKey && <span className="pill green">salva {conn.apiKeyPreview}</span>}</span>
+            <input type="password" value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} placeholder={conn?.hasApiKey ? 'Deixe vazio para manter a atual' : 'Cole aqui o token'} autoComplete="off" />
             <span className="hint">
               Obtenha em{' '}
               <a href={meta.keyUrl} target="_blank" rel="noreferrer">
@@ -277,30 +402,26 @@ function AiSection() {
               </a>
               . Fica cifrada no servidor.
             </span>
-          )}
-        </label>
-        {f.provider === 'openai' && (
-          <label className="field">
-            <span>URL base (opcional)</span>
-            <input value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} placeholder="https://api.openai.com/v1 · http://localhost:11434/v1 (Ollama)" />
           </label>
-        )}
-        <label className="field">
-          <span className="spread">
-            Criatividade <b className="num">{f.temperature.toFixed(1)}</b>
-          </span>
-          <input type="range" min={0} max={1.2} step={0.1} value={f.temperature} onChange={(e) => setF({ ...f, temperature: Number(e.target.value) })} />
-        </label>
-        <div className="hstack">
-          <button className="btn primary" disabled={save.isPending}>
-            Salvar
-          </button>
-          <button type="button" className="btn" onClick={test} disabled={testing || !s?.configured}>
-            {testing ? <span className="spinner" /> : 'Testar conexão'}
-          </button>
-        </div>
-      </form>
-    </Section>
+          {meta.id === 'openai' && (
+            <label className="field">
+              <span>URL base (opcional)</span>
+              <input value={f.baseUrl} onChange={(e) => setF({ ...f, baseUrl: e.target.value })} placeholder="https://api.openai.com/v1 · http://localhost:11434/v1 (Ollama)" />
+            </label>
+          )}
+          <div className="hstack">
+            <button className="btn primary sm" disabled={save.isPending}>
+              Salvar
+            </button>
+            {conn && (
+              <button type="button" className="btn sm danger-text" onClick={() => remove.mutate(undefined)} disabled={remove.isPending}>
+                Desconectar
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </li>
   );
 }
 

@@ -50,6 +50,9 @@ export const scopeSchema = z.object({
   occurrence: date.optional(),
 });
 
+/** Passar uma sessão para outro dia; sem `to`, vai para o dia seguinte (a partir de hoje, se já passou). */
+export const postponeSchema = z.object({ to: date.optional() }).strict();
+
 export const rangeSchema = z.object({ from: date, to: date }).refine((r) => r.to >= r.from && diffDays(r.from, r.to) <= 366, {
   message: 'Intervalo inválido (máximo 366 dias)',
 });
@@ -406,6 +409,29 @@ export class RoutineService {
       if (def.habitId && this.habitLink) await this.habitLink(userId, def.habitId, occurrenceDate, completed);
     });
     return this.toOccurrence(def, occurrenceDate, completed);
+  }
+
+  /**
+   * Passa uma ocorrência para outro dia (padrão: amanhã) sem mexer no resto da série ou do plano.
+   * Usado no quiz de estudo: "deixar em aberto hoje e fazer amanhã". Em série, vira um evento avulso
+   * (mesmo caminho de editar "só esta"); evento avulso só troca a data.
+   */
+  async postponeOccurrence(userId: string, eventId: string, occurrenceDate: string, input: unknown = {}): Promise<Occurrence> {
+    parse(date, occurrenceDate);
+    const { to } = parse(postponeSchema, input ?? {});
+    const def = await this.getEvent(userId, eventId);
+    this.assertOccurrence(def, occurrenceDate);
+    const done = await this.ctx.adb.asService((db) =>
+      db.get('SELECT 1 FROM planlifedrb.event_completions WHERE event_id = $1 AND date = $2', [eventId, occurrenceDate]),
+    );
+    if (done) throw badRequest('Esta sessão já foi concluída. Desmarque a conclusão antes de passar para outro dia.');
+    const today = (await userNow(this.ctx, userId)).date;
+    const target = to ?? addDays(occurrenceDate >= today ? occurrenceDate : today, 1);
+    if (target === occurrenceDate) throw badRequest('Escolha um dia diferente do atual.');
+    const moved = def.recurrence
+      ? await this.updateEvent(userId, eventId, { date: target }, { scope: 'this', occurrence: occurrenceDate })
+      : await this.updateEvent(userId, eventId, { date: target });
+    return this.toOccurrence(moved, target, false);
   }
 
   // ---------------------------------------------------------------- planos

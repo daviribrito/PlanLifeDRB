@@ -9,15 +9,17 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>PlanLifeDRB</title>
     <script>
-      // Aplica tema e paleta antes do primeiro paint (evita flash). Paletas: ver src/lib/theme.ts.
+      // Aplica tema, paleta e menu antes do primeiro paint (evita flash). Ver src/lib/theme.ts e src/lib/nav-layout.ts.
       (function () {
         var d = document.documentElement;
-        var t = null, p = null;
-        try { t = localStorage.getItem('plan.theme'); p = localStorage.getItem('plan.palette'); } catch (e) {}
+        var t = null, p = null, n = null;
+        try { t = localStorage.getItem('plan.theme'); p = localStorage.getItem('plan.palette'); n = localStorage.getItem('plan.nav'); } catch (e) {}
         if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         if (['mono', 'pastel', 'ocean', 'sage'].indexOf(p) < 0) p = 'mono';
+        if (n !== 'lateral' && n !== 'superior') n = 'lateral';
         d.dataset.theme = t;
         d.dataset.palette = p;
+        d.dataset.nav = n;
       })();
     </script>
   </head>

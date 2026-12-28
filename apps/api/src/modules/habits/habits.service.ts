@@ -7,7 +7,7 @@ import { badRequest, notFound, parse } from '../../lib/errors.js';
 import { userNow, userTimezone } from '../../lib/user-time.js';
 import { expandOccurrences } from '../routine/recurrence.js';
 import type { RoutineService } from '../routine/routine.service.js';
-import { type HabitStats, computeStats, isScheduled, weekProgress } from './habit-stats.js';
+import { type HabitStats, computeStats, isScheduled, weekExpected, weekProgress } from './habit-stats.js';
 import { type FrequencyType, HABIT_TEMPLATES, findTemplate } from './habit-templates.js';
 
 const date = z.string().regex(DATE_RE, 'Formato YYYY-MM-DD').refine(isValidDate, 'Data inválida');
@@ -145,6 +145,8 @@ export interface Habit {
 export interface HabitWithStatus extends Habit {
   today: { date: string; scheduled: boolean; done: boolean };
   stats: HabitStats;
+  /** Quanto da meta desta semana já era esperado até hoje (dias programados que já chegaram); base do ritmo. */
+  weekExpected: number;
   linkedEventId: string | null;
 }
 
@@ -497,6 +499,7 @@ export class HabitsService {
       ...h,
       today: { date: today, scheduled: isScheduled(h, today), done: done.has(today) },
       stats: computeStats(h, done, today),
+      weekExpected: weekExpected(h, today),
       linkedEventId: linked?.id ?? null,
     };
   }

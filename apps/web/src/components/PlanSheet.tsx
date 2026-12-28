@@ -1,10 +1,13 @@
-import { CalendarRange, Pencil, Trash2 } from 'lucide-react';
+import { CalendarRange, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api/client';
 import { useAction, useApi } from '../api/hooks';
 import type { Occurrence, PlanDetail } from '../api/types';
 import { diffDays, relativeDay, shortDate } from '../lib/format';
 import { planProgressText, planSessionGroups } from '../lib/routine-calc';
+import { canQuiz } from '../lib/study-quiz';
+import { useFlag } from '../lib/useAppInfo';
+import { StudyQuizSheet } from './StudyQuizSheet';
 import { Bar, Check, Sheet, Skeleton } from './ui';
 
 const PAGE = 8;
@@ -17,7 +20,13 @@ const COLOR = 'var(--c-recurring-ring)';
 export function PlanSheet({ planId, today, onClose, onDelete }: { planId: string; today: string; onClose: () => void; onDelete: () => void }) {
   const q = useApi<PlanDetail>(`/routine/plans/${planId}`);
   const [editing, setEditing] = useState(false);
+  // Sessão aberta nas perguntas da IA (a folha do plano dá lugar à do quiz e volta ao fechar).
+  const [quizFor, setQuizFor] = useState<Occurrence | null>(null);
+  const aiOn = useFlag('assistente_ia');
   const plan = q.data;
+  const onQuiz = aiOn && plan && canQuiz({ kind: 'study', planId: plan.id }, plan.kind) ? setQuizFor : undefined;
+
+  if (quizFor) return <StudyQuizSheet occ={quizFor} onClose={() => setQuizFor(null)} onBack={() => setQuizFor(null)} />;
 
   return (
     <Sheet
@@ -70,7 +79,7 @@ export function PlanSheet({ planId, today, onClose, onDelete }: { planId: string
               </div>
             )}
           </section>
-          <Sessions sessions={plan.sessions} today={today} />
+          <Sessions sessions={plan.sessions} today={today} onQuiz={onQuiz} />
         </div>
       )}
     </Sheet>
@@ -114,7 +123,9 @@ function PlanEditForm({ plan, onDone }: { plan: PlanDetail; onDone: () => void }
   );
 }
 
-function Sessions({ sessions, today }: { sessions: Occurrence[]; today: string }) {
+type OnQuiz = ((s: Occurrence) => void) | undefined;
+
+function Sessions({ sessions, today, onQuiz }: { sessions: Occurrence[]; today: string; onQuiz: OnQuiz }) {
   const g = planSessionGroups(sessions, today);
   const [showAll, setShowAll] = useState(false);
   const upcoming = showAll ? g.upcoming : g.upcoming.slice(0, PAGE);
@@ -122,9 +133,9 @@ function Sessions({ sessions, today }: { sessions: Occurrence[]; today: string }
   return (
     <>
       {g.late.length > 0 && (
-        <SessionGroup title="Atrasadas" hint="Sessões que já passaram e não foram marcadas." items={g.late} today={today} late />
+        <SessionGroup title="Atrasadas" hint="Sessões que já passaram e não foram marcadas." items={g.late} today={today} late onQuiz={onQuiz} />
       )}
-      <SessionGroup title="Próximas" items={upcoming} today={today} empty="Nenhuma sessão pela frente: o plano chegou ao fim." />
+      <SessionGroup title="Próximas" items={upcoming} today={today} empty="Nenhuma sessão pela frente: o plano chegou ao fim." onQuiz={onQuiz} />
       {g.upcoming.length > PAGE && (
         <button className="btn plain sm" onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Mostrar menos' : `Ver todas as ${g.upcoming.length} próximas`}
@@ -142,7 +153,23 @@ function Sessions({ sessions, today }: { sessions: Occurrence[]; today: string }
   );
 }
 
-function SessionGroup({ title, hint, items, today, late, empty }: { title?: string; hint?: string; items: Occurrence[]; today: string; late?: boolean; empty?: string }) {
+function SessionGroup({
+  title,
+  hint,
+  items,
+  today,
+  late,
+  empty,
+  onQuiz,
+}: {
+  title?: string;
+  hint?: string;
+  items: Occurrence[];
+  today: string;
+  late?: boolean;
+  empty?: string;
+  onQuiz?: OnQuiz;
+}) {
   return (
     <section className="plan-sessions" aria-label={title}>
       {title && (
@@ -156,7 +183,7 @@ function SessionGroup({ title, hint, items, today, late, empty }: { title?: stri
       ) : (
         <ul className="list">
           {items.map((s) => (
-            <SessionRow key={`${s.eventId}|${s.date}`} s={s} today={today} late={late} />
+            <SessionRow key={`${s.eventId}|${s.date}`} s={s} today={today} late={late} onQuiz={onQuiz} />
           ))}
         </ul>
       )}
@@ -164,7 +191,7 @@ function SessionGroup({ title, hint, items, today, late, empty }: { title?: stri
   );
 }
 
-function SessionRow({ s, today, late }: { s: Occurrence; today: string; late?: boolean }) {
+function SessionRow({ s, today, late, onQuiz }: { s: Occurrence; today: string; late?: boolean; onQuiz?: OnQuiz }) {
   const toggle = useAction((on: boolean) => api(`/routine/events/${s.eventId}/occurrences/${s.date}/complete`, { method: on ? 'POST' : 'DELETE' }), {
     success: 'Andamento atualizado',
   });
@@ -182,6 +209,11 @@ function SessionRow({ s, today, late }: { s: Occurrence; today: string; late?: b
           {s.startTime && ` · ${s.startTime}${s.endTime ? `–${s.endTime}` : ''}`}
         </span>
       </span>
+      {onQuiz && !s.completed && s.date <= today && (
+        <button type="button" className="btn plain sm quiz-open" onClick={() => onQuiz(s)} aria-label={`Perguntas da IA: ${s.title}`}>
+          <Sparkles size={14} /> Perguntas
+        </button>
+      )}
     </li>
   );
 }

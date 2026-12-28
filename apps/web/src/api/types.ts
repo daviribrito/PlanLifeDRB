@@ -135,6 +135,8 @@ export interface Habit {
     thisWeek: { done: number; target: number; percent: number };
   };
   linkedEventId: string | null;
+  /** Quanto da meta desta semana já era esperado até hoje (dias programados que já chegaram); base do ritmo. */
+  weekExpected?: number;
 }
 
 export interface HabitHistory {
@@ -174,7 +176,7 @@ export interface WeekProgress {
   weekStart: string;
   weekEnd: string;
   overall: { done: number; target: number; percent: number };
-  habits: { habitId: string; name: string; icon: string | null; color: string | null; done: number; target: number; percent: number }[];
+  habits: { habitId: string; name: string; icon: string | null; color: string | null; done: number; target: number; percent: number; expected?: number }[];
   recurring: { eventId: string; title: string; kind: string; color: string | null; done: number; total: number; percent: number }[];
 }
 
@@ -330,23 +332,55 @@ export interface Dashboard {
   notifications: { unread: number; critical: number; latest: AppNotification[] };
 }
 
+export type AiProviderId = 'gemini' | 'openai' | 'anthropic';
+
+/** Uma IA conectada (chave e modelo são por provedor; ADR 0011). */
+export interface AiConnection {
+  provider: AiProviderId;
+  name: string;
+  model: string;
+  baseUrl: string | null;
+  free: boolean;
+  configured: boolean;
+  hasApiKey: boolean;
+  apiKeyPreview: string | null;
+}
+
 export interface AiSettings {
   configured: boolean;
-  provider: 'gemini' | 'openai' | null;
+  provider: AiProviderId | null;
   model: string | null;
   baseUrl: string | null;
   temperature: number;
   hasApiKey: boolean;
   apiKeyPreview: string | null;
+  /** 'auto' = escolhe a IA pelo tipo de pedido; um provedor = sempre esse */
+  routing: 'auto' | AiProviderId;
+  simpleProvider: AiProviderId;
+  complexProvider: AiProviderId;
+  connections: AiConnection[];
 }
 
 export interface AiProvider {
-  id: 'gemini' | 'openai';
+  id: AiProviderId;
   name: string;
+  label: string;
+  free: boolean;
   defaultModel: string;
   suggestedModels: string[];
   requiresApiKey: boolean;
   keyUrl: string;
+}
+
+/** Qual IA respondeu e por quê. */
+export interface AiModelInfo {
+  provider: AiProviderId;
+  providerName: string;
+  model: string;
+  auto?: boolean;
+  tier?: 'simples' | 'complexo' | null;
+  reason?: string;
+  note: string;
 }
 
 export interface AiAction {
@@ -363,6 +397,13 @@ export interface AiChatResponse {
   actions: AiAction[];
   changedData: boolean;
   truncated: boolean;
+  model: AiModelInfo | null;
+  /** IA fixada nesta conversa ("usa o Claude"); null = automático */
+  pin: { provider: AiProviderId; model: string } | null;
+  /** A mensagem trocou a IA da conversa (o painel atualiza o seletor) */
+  pinChanged: boolean;
+  /** O pedido citou uma IA ("no Google", "usa o Claude e…"): o assistente pergunta por qual IA fazer. */
+  aiChoice?: { options: { label: string; answer: string }[] } | null;
 }
 
 export interface AiConversation {

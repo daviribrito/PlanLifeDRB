@@ -17,6 +17,8 @@ import { DevDocsService } from './modules/devdocs/devdocs.service.js';
 import { privateAuthRoutes, publicAuthRoutes, requireAuth } from './modules/auth/auth.routes.js';
 import { financeRoutes } from './modules/finance/finance.routes.js';
 import { habitsRoutes } from './modules/habits/habits.routes.js';
+import { integrationsRoutes, oauthPublicRoutes, publicOrigin } from './modules/integrations/integrations.routes.js';
+import { mcpRoutes } from './modules/integrations/mcp.js';
 import { notificationsRoutes } from './modules/notifications/notifications.routes.js';
 import { routineRoutes } from './modules/routine/routine.routes.js';
 import { type Release, versionRoutes } from './modules/system/release.js';
@@ -92,6 +94,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   }
   app.decorateRequest('user', null as never);
   app.decorateRequest('jwtClaims', null as never);
+  app.decorateRequest('apiKey', null);
 
   app.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
@@ -140,6 +143,32 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
     { prefix: '/api/auth' },
   );
 
+  // OAuth do conector MCP (ADR 0010): metadados e endpoints públicos, com limite por IP
+  await app.register(async (scope) => {
+    scope.addHook('onRequest', ipLimit);
+    await scope.register(oauthPublicRoutes, { ctx, oauth: services.oauth });
+  });
+
+  // MCP (ADR 0010): mesma autenticação das rotas logadas, mas o 401 aponta onde fazer login (RFC 9728)
+  await app.register(
+    async (scope) => {
+      const auth = requireAuth(ctx);
+      scope.addHook('onRequest', async (req, reply) => {
+        try {
+          await auth(req);
+        } catch (err) {
+          if (err instanceof AppError && err.statusCode === 401) {
+            reply.header('WWW-Authenticate', `Bearer resource_metadata="${publicOrigin(ctx, req)}/.well-known/oauth-protected-resource"`);
+          }
+          throw err;
+        }
+      });
+      scope.addHook('onRequest', limitByUser(ctx, limiter));
+      await scope.register(mcpRoutes, { services, version: buildInfo.version });
+    },
+    { prefix: '/api/mcp' },
+  );
+
   // Tudo abaixo exige sessão
   await app.register(
     async (scope) => {
@@ -154,6 +183,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
       await scope.register(aiRoutes, { prefix: '/ai', services, release });
       await scope.register(versionRoutes, { release });
       await scope.register(devdocsRoutes, { prefix: '/devdocs', ctx, devdocs: new DevDocsService() });
+      await scope.register(integrationsRoutes, { prefix: '/integrations', ctx, oauth: services.oauth, apiKeys: services.apiKeys });
       scope.get('/dashboard', async (req) => services.dashboard.overview(req.user.id));
       scope.get('/dashboard/week-progress', async (req) => services.dashboard.weeklyProgress(req.user.id));
     },

@@ -59,6 +59,8 @@ const VAULT = W('pages/Vault.tsx');
 const NOTIF = W('pages/Notifications.tsx');
 const SETTINGS = W('pages/Settings.tsx');
 const AI = W('components/AiAssistant.tsx');
+const QUIZ = W('components/StudyQuizSheet.tsx');
+const QUIZ_LIB = A('modules/ai/study-quiz.ts');
 
 export const SCREENS: DocScreen[] = [
   {
@@ -89,9 +91,9 @@ export const SCREENS: DocScreen[] = [
     frame: 'page',
     summary: 'Barra do topo (marca, abas, avatar) e o dock/barra de abas com o contador de avisos.',
     fields: [
-      { id: 'topbar', label: 'Barra superior', kind: 'nav', what: 'Marca, abas e avatar com as iniciais do usuário.', api: { method: 'GET', path: '/api/auth/me' }, code: [tela(W('components/Shell.tsx'), 'export function TopBar', 28), rota('auth/auth.routes.ts', "app.get('/me'", 3), servico('auth/auth.service.ts', 'async getProfile(')] },
-      { id: 'abas', label: 'Abas', kind: 'nav', what: 'Links das páginas principais; o item ativo segue a rota.', code: [tela(W('components/Shell.tsx'), 'function PillTabs', 24), apoio(W('components/nav.ts'), 'export', 20)] },
-      { id: 'dock', label: 'Dock / barra de abas', kind: 'nav', what: 'Navegação fixa; no celular vira barra inferior com o menu "Mais".', code: [tela(W('components/Dock.tsx'), 'export function Dock', 26), tela(W('components/Dock.tsx'), 'function TabBar', 28)] },
+      { id: 'topbar', label: 'Barra superior', kind: 'nav', what: 'Marca e avatar com as iniciais do usuário; com o menu superior, também as abas, o sino e o tema.', api: { method: 'GET', path: '/api/auth/me' }, code: [tela(W('components/Shell.tsx'), 'export function TopBar', 31), tela(W('components/Shell.tsx'), 'function TopActions', 20), rota('auth/auth.routes.ts', "app.get('/me'", 3), servico('auth/auth.service.ts', 'async getProfile(')] },
+      { id: 'abas', label: 'Abas', kind: 'nav', what: 'Links das páginas principais; o item ativo segue a rota. Só aparecem com o menu superior (Ajustes).', code: [tela(W('components/Shell.tsx'), 'function PillTabs', 24), apoio(W('components/nav.ts'), 'export', 20)] },
+      { id: 'dock', label: 'Dock / barra de abas', kind: 'nav', what: 'Navegação fixa; no computador só aparece com o menu lateral (padrão). No celular vira barra inferior com o menu "Mais".', code: [tela(W('components/Dock.tsx'), 'export function Dock', 26), tela(W('components/Dock.tsx'), 'function TabBar', 28)] },
       {
         id: 'contador',
         label: 'Contador de avisos',
@@ -111,8 +113,9 @@ export const SCREENS: DocScreen[] = [
     fields: [
       { id: 'status', label: 'Status do dia', kind: 'title', what: 'Próximo compromisso ou progresso dos hábitos de hoje.', api: { method: 'GET', path: '/api/dashboard' }, code: [tela(HOME, 'const live =', 12), apoio(A('app.ts'), "scope.get('/dashboard'", 2), servico('dashboard/dashboard.service.ts', 'async overview(', 30)] },
       { id: 'hoje', label: 'Widget Hoje', kind: 'list', what: 'Compromissos de hoje; o círculo marca como concluído.', api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' }, code: [tela(HOME, '<article className="card today-card">', 20), tela(HOME, 'const completeOcc = useAction', 3), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')] },
+      { id: 'perguntas', label: 'Perguntas da IA (Hoje)', kind: 'button', what: 'Nas sessões de estudo de hoje ainda abertas, o ícone de brilho abre as perguntas da IA sobre o tema (folha Perguntas da IA).', code: [tela(HOME, '{aiOn && !o.completed && canQuiz(o) && (', 5), apoio(W('lib/study-quiz.ts'), 'export function canQuiz(', 3)] },
       { id: 'habitos', label: 'Hábitos de hoje', kind: 'list', what: 'Marca/desmarca o check-in do dia.', api: { method: 'PUT', path: '/api/habits/:id/checkins/:date' }, code: [tela(HOME, 'const checkHabit = useAction', 3), rota('habits/habits.routes.ts', "app.put('/:id/checkins/:date'", 4), servico('habits/habits.service.ts', 'async checkin(')] },
-      { id: 'kpis', label: 'KPIs da semana', kind: 'kpi', what: 'Agenda, ritmo de hábitos e saldo comparados com a semana/mês anterior.', api: { method: 'GET', path: '/api/routine/range' }, code: [tela(HOME, 'const perDay = range.data', 12), rota('routine/routine.routes.ts', "app.get('/range'", 2), servico('routine/routine.service.ts', 'async range(')] },
+      { id: 'kpis', label: 'KPIs da semana', kind: 'kpi', what: 'Agenda, ritmo de hábitos e saldo comparados com a semana/mês anterior. O ritmo esperado conta só os dias programados de cada hábito (seg a sex, na terça = 40%).', api: { method: 'GET', path: '/api/routine/range' }, code: [tela(HOME, 'const perDay = range.data', 12), rota('routine/routine.routes.ts', "app.get('/range'", 2), servico('routine/routine.service.ts', 'async range('), apoio(W('lib/home-calc.ts'), 'export function habitsPace(', 7), apoio(A('modules/habits/habit-stats.ts'), 'export function weekExpected(', 22)] },
       { id: 'saldo', label: 'Saldo mensal', kind: 'chart', what: 'Entradas e saídas dos últimos 12 meses.', api: { method: 'GET', path: '/api/finance/reports/cashflow' }, code: [tela(HOME, "'/finance/reports/cashflow?months=12'", 2), rota('finance/finance.routes.ts', "app.get('/reports/cashflow'", 2), servico('finance/finance.service.ts', 'async cashflow(')] },
       { id: 'planos', label: 'Planos de estudo', kind: 'list', what: 'Planos em andamento e os que ainda vão começar, com sessões feitas e a próxima.', api: { method: 'GET', path: '/api/dashboard' }, code: [tela(HOME, 'Planos de estudo', 30), servico('dashboard/dashboard.service.ts', 'const active = activePlans', 12)] },
       { id: 'gastos', label: 'Gastos por categoria', kind: 'chart', what: 'Donut com as categorias que mais gastaram no mês.', api: { method: 'GET', path: '/api/finance/reports/month' }, code: [tela(HOME, "'/finance/reports/month'", 2), rota('finance/finance.routes.ts', "app.get('/reports/month'", 2), servico('finance/finance.service.ts', 'async monthReport(')] },
@@ -142,6 +145,7 @@ export const SCREENS: DocScreen[] = [
     frame: 'sheet',
     summary: 'Formulário de evento, tarefa, estudo, treino ou lembrete, com recorrência e escopo de edição.',
     fields: [
+      { id: 'perguntas', label: 'Perguntas da IA', kind: 'button', what: 'Em sessão de estudo (tipo Estudo ou de um plano), troca a folha pelas perguntas da IA sobre o tema; Voltar retorna ao evento.', code: [tela(EVENT, '{aiOn && canQuiz(occ) && (', 5), tela(EVENT, 'if (quiz && occ) return <StudyQuizSheet', 1)] },
       { id: 'titulo', label: 'Título', kind: 'input', what: 'Nome do compromisso.', code: [tela(EVENT, '<span>Título</span>', 4)] },
       { id: 'tipo', label: 'Tipo', kind: 'select', what: 'Evento, tarefa, estudo, treino, hábito ou lembrete.', code: [tela(EVENT, '<span>Tipo</span>', 9)] },
       { id: 'data', label: 'Data', kind: 'input', what: 'Dia do evento (ou da ocorrência, ao editar uma só).', code: [tela(EVENT, "'Data desta ocorrência' : 'Data'", 10)] },
@@ -188,10 +192,58 @@ export const SCREENS: DocScreen[] = [
       { id: 'andamento', label: 'Andamento', kind: 'kpi', what: 'Sessões feitas, total e porcentagem.', api: { method: 'GET', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'const q = useApi<PlanDetail>', 3), rota('routine/routine.routes.ts', "app.get('/plans/:id'", 4), servico('routine/routine.service.ts', 'async planSessions(', 5), apoio(W('lib/routine-calc.ts'), 'export function planProgressText', 4)] },
       { id: 'sessoes', label: 'Sessões', kind: 'list', what: 'Atrasadas, próximas (8 por vez) e feitas, separadas por data.', code: [tela(PLAN, 'function Sessions(', 16), apoio(W('lib/routine-calc.ts'), 'export function planSessionGroups', 10)] },
       { id: 'marcar', label: 'Marcar sessão como feita', kind: 'toggle', what: 'Mesma conclusão da agenda; atualiza o andamento do plano e do Início.', api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' }, code: [tela(PLAN, 'const toggle = useAction', 3), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')] },
+      { id: 'perguntas', label: 'Perguntas (por sessão)', kind: 'button', what: 'Nas sessões de hoje ou atrasadas ainda abertas, abre as perguntas da IA daquela sessão; ao fechar, volta ao plano.', code: [tela(PLAN, 'const onQuiz = aiOn', 3), tela(PLAN, '{onQuiz && !s.completed && s.date <= today && (', 5)] },
       { id: 'editar', label: 'Editar nome e descrição', kind: 'input', what: 'Sessões com o nome antigo do plano passam a usar o novo.', api: { method: 'PATCH', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'function PlanEditForm(', 8), rota('routine/routine.routes.ts', "app.patch('/plans/:id'", 1), servico('routine/routine.service.ts', 'async updatePlan(', 14)] },
       { id: 'excluir', label: 'Excluir plano', kind: 'button', what: 'Pede confirmação e remove o plano com as sessões.', api: { method: 'DELETE', path: '/api/routine/plans/:id' }, code: [tela(PLAN, 'Excluir plano', 2), rota('routine/routine.routes.ts', "app.delete('/plans/:id'", 4), servico('routine/routine.service.ts', 'async deletePlan(')] },
     ],
   },  {
+    id: 'quiz-estudo',
+    title: 'Perguntas da IA (sessão de estudo)',
+    route: 'Início → Hoje, evento de estudo ou plano → Perguntas da IA',
+    frame: 'sheet',
+    summary:
+      'A IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema da sessão, corrige as respostas e aponta o que revisar. Passa com 11 de 15 e 3 das 5 difíceis (parcial vale meia). A sessão pode ser concluída ou passada para amanhã. O quiz em andamento fica no aparelho (localStorage), não no banco.',
+    fields: [
+      { id: 'tema', label: 'Tema', kind: 'title', what: 'Título da sessão sem o "(1/3)", com a data e o nome do plano.', code: [tela(QUIZ, '<section className="quiz-head"', 8), apoio(QUIZ_LIB, 'export function sessionTopic(', 3)] },
+      {
+        id: 'gerar',
+        label: 'Gerar perguntas',
+        kind: 'button',
+        what: 'Pede as perguntas à IA de pedidos complexos (ou à fixa em Ajustes); se ela falhar, tenta outra conectada. Só para sessões de estudo.',
+        api: { method: 'POST', path: '/api/ai/study-quiz' },
+        code: [tela(QUIZ, "const generate = useAction(() => api<QuizResponse>('/ai/study-quiz'", 4), rota('ai/ai.routes.ts', "gated.post('/study-quiz',", 1), servico('ai/ai.service.ts', 'async studyQuiz(', 14), servico('ai/ai.service.ts', 'private async oneShot<T>(', 40), apoio(QUIZ_LIB, 'export function quizPrompt(', 22), apoio(QUIZ_LIB, 'export function parseQuiz(', 20)],
+      },
+      { id: 'respostas', label: 'Respostas', kind: 'textarea', what: 'Uma caixa por pergunta, em blocos Fáceis, Médias e Difíceis; o que é digitado fica salvo no aparelho.', code: [tela(QUIZ, 'aria-label={`Resposta da pergunta', 8), apoio(W('lib/study-quiz.ts'), 'export function saveQuiz(', 7)] },
+      {
+        id: 'corrigir',
+        label: 'Corrigir respostas',
+        kind: 'button',
+        what: 'A IA dá certa, parcial ou errada por pergunta com uma frase; a nota e a aprovação são calculadas pela API. Pergunta em branco conta como errada sem chamar a IA.',
+        api: { method: 'POST', path: '/api/ai/study-quiz/grade' },
+        code: [tela(QUIZ, 'function submit()', 8), rota('ai/ai.routes.ts', "gated.post('/study-quiz/grade'", 1), servico('ai/ai.service.ts', 'async gradeStudyQuiz(', 24), apoio(QUIZ_LIB, 'export function parseGrading(', 16), apoio(QUIZ_LIB, 'export function scoreQuiz(', 22)],
+      },
+      { id: 'nota', label: 'Resultado', kind: 'kpi', what: 'Acertos no total e nas difíceis, resumo do que revisar e os números das perguntas a revisar; cada pergunta mostra o veredito, a sua resposta e o gabarito.', code: [tela(QUIZ, 'function QuizScoreCard(', 22)] },
+      { id: 'refazer', label: 'Responder de novo as que errei', kind: 'button', what: 'Apaga só as respostas erradas e parciais e a correção, para revisar e corrigir de novo.', code: [tela(QUIZ, 'onClick={() => setDraft(retryReview(draft))}', 3), apoio(W('lib/study-quiz.ts'), 'export function retryReview(', 7)] },
+      { id: 'novas', label: 'Novas perguntas', kind: 'button', what: 'Pede outras perguntas (confirma antes se já houver respostas).', code: [tela(QUIZ, 'function newQuestions()', 4)] },
+      {
+        id: 'concluir',
+        label: 'Concluir sessão',
+        kind: 'button',
+        what: 'Marca a sessão como feita (mesma conclusão da agenda), com ou sem passar no quiz, e apaga o rascunho.',
+        api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/complete' },
+        code: [tela(QUIZ, 'const complete = useAction(', 8), rota('routine/routine.routes.ts', 'occurrences/:date/complete', 4), servico('routine/routine.service.ts', 'async setCompleted(')],
+      },
+      {
+        id: 'amanha',
+        label: 'Deixar para amanhã',
+        kind: 'button',
+        what: 'Passa só esta sessão para o dia seguinte (o resto do plano não muda) e leva junto as perguntas e respostas.',
+        api: { method: 'POST', path: '/api/routine/events/:id/occurrences/:date/postpone' },
+        code: [tela(QUIZ, 'const postpone = useAction(', 8), rota('routine/routine.routes.ts', 'occurrences/:date/postpone', 4), servico('routine/routine.service.ts', 'async postponeOccurrence(', 20), apoio(W('lib/study-quiz.ts'), 'export function moveQuiz(', 7)],
+      },
+    ],
+  },
+  {
     id: 'habitos',
     title: 'Hábitos',
     route: '/habitos',
@@ -199,7 +251,7 @@ export const SCREENS: DocScreen[] = [
     summary: 'Hábitos com check-in diário, metas em minutos, sequência e gráficos semanais e por horário.',
     fields: [
       { id: 'adicionar', label: 'Adicionar hábito', kind: 'button', what: 'Abre os modelos prontos ou um hábito em branco.', api: { method: 'GET', path: '/api/habits/templates' }, code: [tela(HABITS, '/> Adicionar hábito', 2), tela(HABITS, 'function AddHabitSheet(', 24), rota('habits/habits.routes.ts', "app.get('/templates'", 2)] },
-      { id: 'kpis', label: 'KPIs', kind: 'kpi', what: 'Feitos hoje, sequência, ritmo da semana.', api: { method: 'GET', path: '/api/habits' }, code: [tela(HABITS, 'function KpiBand(', 30), rota('habits/habits.routes.ts', "app.get('/'", 2), servico('habits/habits.service.ts', 'async list(')] },
+      { id: 'kpis', label: 'KPIs', kind: 'kpi', what: 'Feitos hoje, sequência, ritmo da semana (esperado até hoje pelos dias programados de cada hábito).', api: { method: 'GET', path: '/api/habits' }, code: [tela(HABITS, 'function KpiBand(', 30), apoio(W('lib/home-calc.ts'), 'export function habitsPace(', 7), rota('habits/habits.routes.ts', "app.get('/'", 2), servico('habits/habits.service.ts', 'async list(')] },
       { id: 'cartao', label: 'Cartão do hábito', kind: 'card', what: 'Toque marca o dia; o botão de nota abre o registro.', api: { method: 'PUT', path: '/api/habits/:id/checkins/:date' }, code: [tela(HABITS, 'function HabitCard(', 40), servico('habits/habits.service.ts', 'async checkin(')] },
       { id: 'registro', label: 'Registrar minutos / nota', kind: 'input', what: 'Dia, minutos e nota do check-in.', code: [tela(HABITS, 'function CheckinSheet(', 30), tela(HABITS, '<span>Minutos', 4)] },
       { id: 'semanal', label: 'Semana a semana', kind: 'chart', what: 'Cumprimento por semana nas últimas semanas.', api: { method: 'GET', path: '/api/habits/weekly' }, code: [tela(HABITS, 'id="hb-weekly-title"', 20), rota('habits/habits.routes.ts', "app.get('/weekly'", 2), servico('habits/habits.service.ts', 'async weekly(')] },
@@ -313,8 +365,11 @@ export const SCREENS: DocScreen[] = [
     fields: [
       { id: 'perfil', label: 'Nome, e-mail e fuso', kind: 'input', what: 'O fuso define o que é "hoje" na agenda e nos avisos.', api: { method: 'PATCH', path: '/api/auth/me' }, code: [tela(SETTINGS, 'function ProfileSection(', 40), rota('auth/auth.routes.ts', "app.patch('/me'", 3), servico('auth/auth.service.ts', 'async updateProfile(')] },
       { id: 'aparencia', label: 'Tema e paleta', kind: 'select', what: 'Fica salvo no aparelho (localStorage).', code: [tela(SETTINGS, 'function AppearanceSection(', 46), apoio(W('lib/theme.ts'), 'export function setPalette', 10)] },
+      { id: 'menu', label: 'Menu lateral ou superior', kind: 'select', what: 'No computador mostra só o dock ou só as abas no topo. Fica salvo no aparelho (localStorage).', code: [tela(SETTINGS, '<span>Menu</span>', 3), apoio(W('lib/nav-layout.ts'), 'export function setNavLayout', 9)] },
       { id: 'conta', label: 'Trocar senha / Sair', kind: 'button', what: 'Senha trocada no Supabase; sair limpa o token.', code: [tela(SETTINGS, 'function AccountSection(', 44)] },
-      { id: 'provedor', label: 'Provedor e modelo de IA', kind: 'select', what: 'Gemini ou compatível com OpenAI; o modelo padrão vem da API.', api: { method: 'GET', path: '/api/ai/providers' }, code: [tela(SETTINGS, '<span>Provedor</span>', 18), rota('ai/ai.routes.ts', "app.get('/providers'", 2), servico('ai/ai.service.ts', 'export const AI_PROVIDERS', 24)] },
+      { id: 'provedor', label: 'IAs conectadas', kind: 'list', what: 'Gemini, Claude e compatível com OpenAI: cada IA com o seu modelo e a sua chave (ADR 0011); o modelo padrão vem da API.', api: { method: 'GET', path: '/api/ai/providers' }, code: [tela(SETTINGS, 'function AiConnectionRow(', 30), rota('ai/ai.routes.ts', "app.get('/providers'", 2), servico('ai/ai.service.ts', 'export const AI_PROVIDERS', 40)] },
+      { id: 'escolha', label: 'Qual IA responde', kind: 'select', what: 'Automático (simples → Gemini, complexos → Claude, configurável) ou sempre a mesma IA.', api: { method: 'PUT', path: '/api/ai/settings' }, code: [tela(SETTINGS, '<span>Escolha</span>', 14), servico('ai/ai.service.ts', 'private choose(', 10), apoio(A('modules/ai/router.ts'), 'export function classify', 16)] },
+      { id: 'desconectar', label: 'Desconectar IA', kind: 'button', what: 'Apaga o modelo e a chave dessa IA.', api: { method: 'DELETE', path: '/api/ai/connections/:provider' }, code: [tela(SETTINGS, '`/ai/connections/${meta.id}`', 2), rota('ai/ai.routes.ts', "app.delete('/connections/:provider'", 1), servico('ai/ai.service.ts', 'async deleteConnection(', 5)] },
       { id: 'chave', label: 'Chave de API', kind: 'input', what: 'Cifrada no servidor; a tela só vê os 4 últimos caracteres.', api: { method: 'PUT', path: '/api/ai/settings' }, code: [tela(SETTINGS, '<span>Chave de API', 14), rota('ai/ai.routes.ts', "app.put('/settings'", 2), servico('ai/ai.service.ts', 'async saveSettings(', 26)] },
       { id: 'testar', label: 'Testar conexão', kind: 'button', what: 'Manda "Responda apenas: OK" ao provedor; limite de 25 s.', api: { method: 'POST', path: '/api/ai/settings/test' }, code: [tela(SETTINGS, "'/ai/settings/test'", 6), rota('ai/ai.routes.ts', "app.post('/settings/test'", 2), servico('ai/ai.service.ts', 'async testConnection(', 11), apoio(A('modules/ai/providers/http.ts'), 'export async function providerFetch', 21)] },
       { id: 'cofre', label: 'Prazo de troca do cofre', kind: 'select', what: 'Dias até a senha ser marcada como vencida (padrão 90).', api: { method: 'PATCH', path: '/api/vault/settings' }, code: [tela(SETTINGS, 'function VaultSection(', 40), rota('vault/vault.routes.ts', "app.patch('/settings'", 2), servico('vault/vault.service.ts', 'async updateSettings(')] },
@@ -328,8 +383,11 @@ export const SCREENS: DocScreen[] = [
     summary: 'Chat que executa ações no sistema por function calling: o modelo pede uma ferramenta, a API executa com as mesmas regras das telas e devolve o resultado.',
     fields: [
       { id: 'orbe', label: 'Botão do assistente', kind: 'button', what: 'Abre e fecha o painel; Ctrl/⌘+K faz o mesmo.', code: [tela(AI, 'ai-orb', 3), tela(AI, "e.key.toLowerCase() === 'k'", 6)] },
-      { id: 'cabecalho', label: 'Provedor e modelo', kind: 'title', what: 'Mostra qual IA responde.', api: { method: 'GET', path: '/api/ai/settings' }, code: [tela(AI, 'settings.data?.provider ?', 2), rota('ai/ai.routes.ts', "app.get('/settings'", 2), servico('ai/ai.service.ts', 'async getSettings(', 16)] },
-      { id: 'historico', label: 'Conversas anteriores', kind: 'list', what: 'Lista as conversas e reabre uma delas.', api: { method: 'GET', path: '/api/ai/conversations' }, code: [tela(AI, 'aria-label="Conversas anteriores"', 3), tela(AI, 'async function loadConversation', 6), rota('ai/ai.routes.ts', "gated.get('/conversations'", 2), servico('ai/ai.service.ts', 'async listConversations(')] },
+      { id: 'cabecalho', label: 'IA desta conversa', kind: 'select', what: 'Automático ou uma das IAs conectadas; "usa o Claude" sozinho na conversa faz o mesmo. Só fica fixada a IA que de fato respondeu, com o modelo dela.', api: { method: 'GET', path: '/api/ai/settings' }, code: [tela(AI, 'aria-label="IA desta conversa"', 8), rota('ai/ai.routes.ts', "app.get('/settings'", 2), servico('ai/ai.service.ts', 'async getSettings(', 22), servico('ai/ai.service.ts', 'private pinAfter(', 4)] },
+      { id: 'nota', label: 'Qual IA respondeu', kind: 'text', what: 'Abaixo de cada resposta: a IA, o modelo e o motivo da escolha, com atalho para trocar.', code: [tela(AI, 'function ModelNote(', 16), servico('ai/ai.service.ts', 'private modelInfo(', 9)] },
+      { id: 'microfone', label: 'Falar com o assistente', kind: 'button', what: 'Reconhecimento de voz do navegador em português; ao terminar a frase, envia e lê a resposta em voz alta.', code: [tela(AI, 'function toggleMic()', 24), apoio(W('lib/voice.ts'), 'export function listen(', 30)] },
+      { id: 'voz', label: 'Ler respostas em voz alta', kind: 'button', what: 'Lembrado no aparelho; a resposta falada começa dizendo qual IA foi usada.', code: [tela(AI, 'function toggleVoiceOut(', 9), apoio(W('lib/voice.ts'), 'export function speak(', 13)] },
+      { id: 'historico', label: 'Conversas anteriores', kind: 'list', what: 'Lista as conversas e reabre uma delas; a reaberta começa no automático (a IA fixada na conversa anterior não passa para ela).', api: { method: 'GET', path: '/api/ai/conversations' }, code: [tela(AI, 'aria-label="Conversas anteriores"', 3), tela(AI, 'async function loadConversation', 7), rota('ai/ai.routes.ts', "gated.get('/conversations'", 2), servico('ai/ai.service.ts', 'async listConversations(')] },
       { id: 'nova', label: 'Nova conversa', kind: 'button', what: 'Limpa o painel e começa outra conversa.', code: [tela(AI, 'setConversationId(undefined)', 6)] },
       { id: 'sugestoes', label: 'Sugestões', kind: 'list', what: 'Atalhos de pedidos comuns; o clique já envia.', code: [tela(AI, 'SUGGESTIONS.map', 6)] },
       {
@@ -338,8 +396,11 @@ export const SCREENS: DocScreen[] = [
         kind: 'textarea',
         what: 'Enter envia; o pedido vai ao modelo junto com as ferramentas disponíveis.',
         api: { method: 'POST', path: '/api/ai/chat' },
-        code: [tela(AI, 'async function send', 17), rota('ai/ai.routes.ts', "gated.post('/chat'", 2), servico('ai/ai.service.ts', 'async chat(', 45), apoio(A('modules/ai/agent.ts'), 'export async function runAgent', 50)],
+        code: [tela(AI, 'async function send', 26), rota('ai/ai.routes.ts', "gated.post('/chat'", 2), servico('ai/ai.service.ts', 'async chat(', 70), apoio(A('modules/ai/agent.ts'), 'export async function runAgent', 50)],
       },
+      { id: 'prazo', label: 'Prazo do pedido', kind: 'text', what: 'Todas as IAs juntas têm 30 s para começar chamadas; a reserva só entra se ainda houver tempo, para a resposta sair antes dos 60 s da Vercel.', code: [servico('ai/ai.service.ts', 'export const REQUEST_BUDGET_MS', 1), servico('ai/ai.service.ts', 'const left = REQUEST_BUDGET_MS', 6)] },
+      { id: 'erro', label: 'Erro quando as IAs falham', kind: 'text', what: 'Se todas as IAs falham, mostra o erro da primeira (a escolhida para o pedido) e cita o da reserva.', code: [servico('ai/ai.service.ts', 'export function allFailed(', 6)] },
+      { id: 'qual-ia', label: 'Pergunta "por qual IA?"', kind: 'list', what: 'Quando o pedido cita uma IA no meio da frase (Google, Gemini, Claude, Opus, Sonnet…), o assistente não troca sozinho: pergunta por qual IA fazer e mostra botões; a resposta (tocada, digitada ou falada) executa o pedido nessa IA.', api: { method: 'POST', path: '/api/ai/chat' }, code: [tela(AI, 'className="ai-choices"', 9), servico('ai/ai.service.ts', 'private askWhichAi(', 9), servico('ai/ai.service.ts', 'private async pendingAiQuestion(', 12), apoio(A('modules/ai/router.ts'), 'export function aiMention(', 14), apoio(A('modules/ai/router.ts'), 'export function choiceOnly(', 20)] },
       { id: 'acoes', label: 'Ações executadas', kind: 'list', what: 'Cada ferramenta que a IA rodou (criar evento, hábito, lançamento…), com ok ou erro.', code: [tela(AI, 'className="ai-actions"', 12), apoio(A('modules/ai/tools.ts'), 'export function buildTools', 30), apoio(A('modules/ai/tools.ts'), 'export async function executeTool', 16)] },
       { id: 'enviar', label: 'Enviar', kind: 'button', what: 'Mesmo efeito do Enter.', code: [tela(AI, 'aria-label="Enviar"', 3)] },
     ],

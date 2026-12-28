@@ -181,6 +181,30 @@ function weekCount(h: HabitSchedule, scheduled: (day: number) => boolean, doneDa
   return { done: n, target, percent: target ? Math.min(100, Math.round((n / target) * 100)) : 0 };
 }
 
+/**
+ * Quanto da meta desta semana já era esperado até `today` (inclusive), para o ritmo do Início e de Hábitos:
+ * - diário e dias específicos: dias programados da semana que já chegaram (seg a sex, na terça = 2);
+ * - x vezes por semana: a meta proporcional aos dias já passados desde a segunda (ou desde o início do hábito).
+ * Antes o ritmo contava os 7 dias corridos para qualquer hábito (seg a sex na terça = 29% em vez de 40%).
+ */
+export function weekExpected(h: HabitSchedule, today: string): number {
+  if (!isValidDate(today)) return 0;
+  const todayDay = toDayNumber(today);
+  const startDay = isValidDate(h.startDate) ? toDayNumber(h.startDate) : Number.POSITIVE_INFINITY;
+  const ws = mondayOfDayNumber(todayDay);
+  if (ws + 6 < startDay) return 0;
+  if (h.frequencyType === 'times_per_week') {
+    const target = h.timesPerWeek ?? 1;
+    const from = Math.max(ws, startDay);
+    if (todayDay < from) return 0;
+    return Math.min(target, Math.round((target * (todayDay - from + 1)) / (ws + 7 - from)));
+  }
+  const scheduled = scheduleTester(h, startDay);
+  let n = 0;
+  for (let d = ws; d <= todayDay; d++) if (scheduled(d)) n++;
+  return n;
+}
+
 function completionRate(
   h: HabitSchedule,
   scheduled: (day: number) => boolean,

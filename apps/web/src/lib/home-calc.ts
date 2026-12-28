@@ -39,6 +39,17 @@ export function perDayCounts(list: { date: string }[], today: string, days = 7):
 /** Fração da semana (seg→dom) já alcançada em `today`, em %: seg = 14, dom = 100. */
 export const weekPace = (today: string) => Math.round(((((weekdayOf(today) + 6) % 7) + 1) / 7) * 100);
 
+/**
+ * Ritmo esperado dos hábitos até hoje, em %: Σ esperado ÷ Σ metas, contando só os dias programados de cada hábito
+ * (seg a sex, na terça = 40%, não 29%). Sem o campo `expected` (API antiga), cai nos dias corridos (`weekPace`).
+ */
+export function habitsPace(list: { target: number; expected?: number }[], today: string): number {
+  const withGoal = list.filter((h) => h.target > 0);
+  const target = withGoal.reduce((a, h) => a + h.target, 0);
+  if (!target || withGoal.some((h) => typeof h.expected !== 'number')) return weekPace(today);
+  return Math.round((withGoal.reduce((a, h) => a + Math.min(h.expected!, h.target), 0) / target) * 100);
+}
+
 /** % feito vs. ritmo esperado. **Sem base** (null): nenhum hábito com meta na semana. */
 export function paceDelta(value: number, pace: number, target: number): DeltaInfo | null {
   if (!(target > 0)) return null;

@@ -50,7 +50,20 @@ export async function runAgent(opts: {
         truncated: true,
       };
     }
-    const res = await opts.provider.chat({ system: opts.system, messages, tools: defs, temperature: opts.temperature });
+    let res;
+    try {
+      res = await opts.provider.chat({ system: opts.system, messages, tools: defs, temperature: opts.temperature });
+    } catch (err) {
+      // Sem nenhuma ação feita, o erro sobe (o serviço pode tentar outra IA). Com ações já feitas,
+      // repetir em outra IA duplicaria eventos: devolve o que foi feito e o motivo.
+      if (actions.length === 0) throw err;
+      return {
+        reply: `Executei parte das ações, mas a IA parou de responder (${(err as Error).message}). Confira o que foi feito abaixo e me peça para continuar.`,
+        actions,
+        steps: step,
+        truncated: true,
+      };
+    }
     if (res.toolCalls.length === 0) {
       return { reply: res.text || 'Pronto.', actions, steps: step, truncated: false };
     }

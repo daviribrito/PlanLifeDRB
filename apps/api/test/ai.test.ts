@@ -39,16 +39,16 @@ async function configureGemini() {
 }
 
 describe('IA: configurações', () => {
-  it('salva chave cifrada, mascara na leitura e troca de provedor limpa a chave', async () => {
+  it('salva chave cifrada por provedor, mascara na leitura e mantém cada conexão', async () => {
     t = await createTestApp();
     expect((await t.req({ method: 'GET', url: '/api/ai/settings' })).json()).toMatchObject({ configured: false });
-    expect((await t.req({ method: 'GET', url: '/api/ai/providers' })).json().map((p: { id: string }) => p.id)).toEqual(['gemini', 'openai']);
+    expect((await t.req({ method: 'GET', url: '/api/ai/providers' })).json().map((p: { id: string }) => p.id)).toEqual(['gemini', 'openai', 'anthropic']);
 
     await configureGemini();
     const s = (await t.req({ method: 'GET', url: '/api/ai/settings' })).json();
     expect(s).toMatchObject({ configured: true, provider: 'gemini', model: 'gemini-3.5-flash-lite', hasApiKey: true, apiKeyPreview: '••••1234' });
     expect(JSON.stringify(s)).not.toContain('AIzaSy');
-    const raw = (await t.ctx.adb.asService((db) => db.get<{ api_key_enc: string }>('SELECT api_key_enc FROM planlifedrb.ai_settings WHERE user_id = $1', [t.userId])))!;
+    const raw = (await t.ctx.adb.asService((db) => db.get<{ api_key_enc: string }>("SELECT api_key_enc FROM planlifedrb.ai_connections WHERE user_id = $1 AND provider = 'gemini'", [t.userId])))!;
     expect(raw.api_key_enc).not.toContain('AIzaSy');
 
     // atualizar só o modelo mantém a chave
@@ -57,6 +57,11 @@ describe('IA: configurações', () => {
 
     const o = (await t.req({ method: 'PUT', url: '/api/ai/settings', payload: { provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1' } })).json();
     expect(o).toMatchObject({ provider: 'openai', hasApiKey: false, configured: true, baseUrl: 'http://localhost:11434/v1' });
+    // a chave do Gemini continua lá: cada IA tem a sua conexão
+    expect(o.connections.map((c: { provider: string; hasApiKey: boolean }) => [c.provider, c.hasApiKey]).sort()).toEqual([
+      ['gemini', true],
+      ['openai', false],
+    ]);
   });
 
   it('chat sem configuração retorna 412', async () => {

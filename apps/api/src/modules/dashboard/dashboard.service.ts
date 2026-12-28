@@ -38,6 +38,7 @@ export class DashboardService {
       done: h.stats.thisWeek.done,
       target: h.stats.thisWeek.target,
       percent: h.stats.thisWeek.percent,
+      expected: h.weekExpected,
     }));
 
     const groups = new Map<string, { eventId: string; title: string; kind: string; color: string | null; done: number; total: number }>();

@@ -8,12 +8,16 @@
  * 4. Verifica se o app do ambiente (config.dbSchema: 'planlifedrb' ou 'planlifedrb_dev') está em app_metadata.allowed_apps → 403 APP_NOT_LINKED.
  * 5. Carrega perfil de planlifedrb.perfis via adb.asService → 403 se não existir.
  * 6. Popula req.user e req.jwtClaims.
+ *
+ * Bearer `pld_…`/`pldo_…` é chave de API ou token OAuth (ADR 0010): valida pelo hash no banco, preenche
+ * req.apiKey e barra as rotas que chave não alcança (Cofre, IA, gestão de chaves…) e escritas sem escopo.
  */
 
 import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify, type JWTPayload, type KeyLike, type JWTVerifyGetKey } from 'jose';
 import type { AppContext } from '../context.js';
 import type { JwtClaims } from '../db/types.js';
+import { assertKeyAllows, authenticateApiKey, isApiKeyToken } from './api-keys.js';
 import { AppError, forbidden, unauthorized } from './errors.js';
 
 export interface RequestUser {
@@ -59,6 +63,49 @@ export interface RequireAuthOptions {
 /** Cache do JWKS por supabaseUrl (módulo-level, compartilhado pela instância do processo). */
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
+/** Valida o access token (JWT) do Supabase e devolve as claims. Qualquer falha vira 401. */
+async function verifySupabaseJwt(ctx: AppContext, token: string, opts?: RequireAuthOptions): Promise<JwtClaims> {
+  try {
+    const { supabaseUrl, supabaseJwtSecret } = ctx.config;
+    let payload: JWTPayload;
+
+    // A integração Vercel↔Supabase define SUPABASE_JWT_SECRET mesmo com chaves assimétricas: decide pelo alg do token.
+    if (supabaseJwtSecret && decodeProtectedHeader(token).alg === 'HS256') {
+      // HS256 — usado em testes ou instâncias legadas
+      const { createSecretKey } = await import('node:crypto');
+      const key = createSecretKey(Buffer.from(supabaseJwtSecret, 'utf-8'));
+      const result = await jwtVerify(token, key as KeyLike, { algorithms: ['HS256'] });
+      payload = result.payload;
+    } else {
+      // JWKS (RS256/ES256) — caminho padrão em produção
+      let jwks = opts?.jwks;
+      if (!jwks) {
+        if (!supabaseUrl) throw new Error('SUPABASE_URL não configurada');
+        if (!jwksCache.has(supabaseUrl)) {
+          jwksCache.set(supabaseUrl, createRemoteJWKSet(new URL(`${supabaseUrl}/auth/v1/.well-known/jwks.json`)));
+        }
+        jwks = jwksCache.get(supabaseUrl)!;
+      }
+      const result = await jwtVerify(token, jwks);
+      payload = result.payload;
+    }
+
+    // Validação de claims obrigatórias
+    if (payload.iss && supabaseUrl && payload.iss !== `${supabaseUrl}/auth/v1`) throw unauthorized();
+    if (payload.aud) {
+      const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+      if (!aud.includes('authenticated')) throw unauthorized();
+    }
+    if ((payload as Record<string, unknown>).role !== 'authenticated') throw unauthorized();
+    if (typeof payload.sub !== 'string' || !isUuid(payload.sub)) throw unauthorized();
+
+    return payloadToClaims(payload);
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw unauthorized();
+  }
+}
+
 /**
  * Cria o hook `requireAuth` para ser usado em `scope.addHook('onRequest', requireAuth(ctx))`.
  * Aceita opts.jwks nos testes para injetar o JWKS sem rede.
@@ -67,46 +114,17 @@ export function requireAuth(ctx: AppContext, opts?: RequireAuthOptions) {
   return async (req: FastifyRequest): Promise<void> => {
     const token = bearerToken(req);
     if (!token) throw unauthorized();
+    req.apiKey = null;
 
     let claims: JwtClaims;
-    try {
-      const { supabaseUrl, supabaseJwtSecret } = ctx.config;
-      let payload: JWTPayload;
-
-      // A integração Vercel↔Supabase define SUPABASE_JWT_SECRET mesmo com chaves assimétricas: decide pelo alg do token.
-      if (supabaseJwtSecret && decodeProtectedHeader(token).alg === 'HS256') {
-        // HS256 — usado em testes ou instâncias legadas
-        const { createSecretKey } = await import('node:crypto');
-        const key = createSecretKey(Buffer.from(supabaseJwtSecret, 'utf-8'));
-        const result = await jwtVerify(token, key as KeyLike, { algorithms: ['HS256'] });
-        payload = result.payload;
-      } else {
-        // JWKS (RS256/ES256) — caminho padrão em produção
-        let jwks = opts?.jwks;
-        if (!jwks) {
-          if (!supabaseUrl) throw new Error('SUPABASE_URL não configurada');
-          if (!jwksCache.has(supabaseUrl)) {
-            jwksCache.set(supabaseUrl, createRemoteJWKSet(new URL(`${supabaseUrl}/auth/v1/.well-known/jwks.json`)));
-          }
-          jwks = jwksCache.get(supabaseUrl)!;
-        }
-        const result = await jwtVerify(token, jwks);
-        payload = result.payload;
-      }
-
-      // Validação de claims obrigatórias
-      if (payload.iss && supabaseUrl && payload.iss !== `${supabaseUrl}/auth/v1`) throw unauthorized();
-      if (payload.aud) {
-        const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-        if (!aud.includes('authenticated')) throw unauthorized();
-      }
-      if ((payload as Record<string, unknown>).role !== 'authenticated') throw unauthorized();
-      if (typeof payload.sub !== 'string' || !isUuid(payload.sub)) throw unauthorized();
-
-      claims = payloadToClaims(payload);
-    } catch (err) {
-      if (err instanceof AppError) throw err;
-      throw unauthorized();
+    if (isApiKeyToken(token)) {
+      const auth = await authenticateApiKey(ctx, token);
+      if (!auth) throw unauthorized('Chave de API inválida, expirada ou revogada');
+      req.apiKey = auth.key;
+      claims = auth.claims;
+      assertKeyAllows(auth.key, req.method, req.url);
+    } else {
+      claims = await verifySupabaseJwt(ctx, token, opts);
     }
 
     // Verifica vínculo com o app deste ambiente (o slug no ecossistema é o nome do schema, ADR 0007)

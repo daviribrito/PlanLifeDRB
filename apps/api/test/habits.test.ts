@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { computeStats } from '../src/modules/habits/habit-stats.js';
+import { computeStats, weekExpected } from '../src/modules/habits/habit-stats.js';
 import { createTestApp, type TestApp } from './helpers.js';
 
 let t: TestApp;
@@ -22,6 +22,19 @@ describe('habit-stats (puro)', () => {
     const s = computeStats(h, done, '2026-12-01');
     expect(s.currentStreak).toBe(4);
     expect(s.thisWeek).toEqual({ done: 1, target: 3, percent: 33 });
+  });
+
+  it('weekExpected: ritmo pelos dias programados, não pelos 7 dias corridos', () => {
+    const segSex = { frequencyType: 'weekdays' as const, weekdays: [1, 2, 3, 4, 5], timesPerWeek: null, startDate: '2026-11-01' };
+    expect(weekExpected(segSex, '2026-12-22')).toBe(2); // terça: seg + ter
+    expect(weekExpected(segSex, '2026-12-27')).toBe(5); // domingo: semana inteira
+    const diario = { frequencyType: 'daily' as const, weekdays: null, timesPerWeek: null, startDate: '2026-12-23' };
+    expect(weekExpected(diario, '2026-12-22')).toBe(0); // começa amanhã
+    expect(weekExpected(diario, '2026-12-24')).toBe(2); // qua + qui
+    const x3 = { frequencyType: 'times_per_week' as const, weekdays: null, timesPerWeek: 3, startDate: '2026-11-01' };
+    expect(weekExpected(x3, '2026-12-21')).toBe(0); // segunda: 3 × 1/7 arredonda para 0
+    expect(weekExpected(x3, '2026-12-24')).toBe(2); // quinta: 3 × 4/7
+    expect(weekExpected(x3, '2026-12-27')).toBe(3);
   });
 
   it('streak semanal para "x vezes por semana"', () => {

@@ -1,9 +1,12 @@
-import { ChevronDown } from 'lucide-react';
+import { Bell, ChevronDown, Moon, Sun } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useApi } from '../api/hooks';
 import type { Dashboard, User } from '../api/types';
-import { isActive, PRIMARY_NAV, type NavItem } from './nav';
+import { useNavLayout } from '../lib/nav-layout';
+import { useTheme } from '../lib/theme';
+import { useUnread } from './Dock';
+import { isActive, NOTIFICATIONS_NAV, PRIMARY_NAV, type NavItem } from './nav';
 
 /** Fundo do app: cor base + 3 manchas radiais desfocadas que derivam devagar (paradas com movimento reduzido). */
 export function Backdrop() {
@@ -48,12 +51,15 @@ function useTabBadges(): Record<string, { n: number; label: string }> {
 }
 
 /**
- * Barra superior: marca à esquerda, abas em pílula no centro (≥ 1024px), avatar à direita.
- * Abaixo de 1440px mostra as 3 primeiras abas e um "Mais" com o resto.
+ * Barra superior: marca à esquerda, avatar à direita. Com o menu "superior" (Ajustes → Aparência), no computador
+ * (≥ 1024px) mostra também as abas em pílula no centro e, ao lado do avatar, o sino e o tema que antes ficavam no
+ * dock (que some nesse modo). Abaixo de 1440px as abas mostram as 3 primeiras e um "Mais" com o resto.
  */
 export function TopBar() {
   const me = useApi<User>('/auth/me');
   const name = me.data?.name ?? '';
+  const [nav] = useNavLayout();
+  const top = nav === 'superior';
   return (
     <header className="topbar">
       <Link to="/" className="brand" aria-label="PlanLifeDRB, ir para o Início">
@@ -65,11 +71,33 @@ export function TopBar() {
           PlanLife<span>DRB</span>
         </span>
       </Link>
-      <PillTabs />
-      <Link to="/config" className="avatar" aria-label={name ? `${name}: abrir Ajustes` : 'Abrir Ajustes'} title={name || undefined}>
-        {name ? initials(name) : ''}
-      </Link>
+      {top && <PillTabs />}
+      <div className="topbar-end">
+        {top && <TopActions />}
+        <Link to="/config" className="avatar" aria-label={name ? `${name}: abrir Ajustes` : 'Abrir Ajustes'} title={name || undefined}>
+          {name ? initials(name) : ''}
+        </Link>
+      </div>
     </header>
+  );
+}
+
+/** Sino e tema na barra superior (só no modo "superior", ≥ 1024px; no celular ficam em "Mais" do rodapé). */
+function TopActions() {
+  const unread = useUnread();
+  const { theme, toggle } = useTheme();
+  const bellLabel = `Avisos${unread ? `, ${unread} não lidos` : ''}`;
+  const themeLabel = theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro';
+  return (
+    <div className="topbar-actions">
+      <NavLink to={NOTIFICATIONS_NAV.to} className="topbar-btn" aria-label={bellLabel} title={bellLabel}>
+        <Bell size={18} aria-hidden />
+        {unread > 0 && <span className="dock-dot" aria-hidden />}
+      </NavLink>
+      <button type="button" className="topbar-btn" onClick={toggle} aria-label={themeLabel} title={themeLabel}>
+        {theme === 'dark' ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+      </button>
+    </div>
   );
 }
 

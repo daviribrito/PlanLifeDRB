@@ -29,7 +29,7 @@ import {
   weekPercent,
   yearRange,
 } from '../lib/habits-calc';
-import { paceDelta, weekPace } from '../lib/home-calc';
+import { habitsPace, paceDelta } from '../lib/home-calc';
 
 const todayLocal = () => {
   const d = new Date();
@@ -329,9 +329,9 @@ function KpiBand({
         tone={1}
         index={1}
         label="Meta da semana"
-        info="Soma dos feitos de cada hábito (até a meta dele) ÷ soma das metas, de segunda a domingo — a mesma conta do Início. O selo compara com o ritmo esperado até hoje; as barras são as últimas 8 semanas."
+        info="Soma dos feitos de cada hábito (até a meta dele) ÷ soma das metas, de segunda a domingo — a mesma conta do Início. O selo compara com o ritmo esperado até hoje, contando só os dias programados de cada hábito; as barras são as últimas 8 semanas."
         value={weeklyError ? '—' : !cur ? '…' : cur.target > 0 ? `${cur.percent}%` : '—'}
-        delta={cur ? paceDelta(cur.percent, weekPace(today), cur.target) : null}
+        delta={cur ? paceDelta(cur.percent, habitsPace(habits.filter((h) => !h.archived).map((h) => ({ target: h.stats.thisWeek.target, expected: h.weekExpected })), today), cur.target) : null}
         caption={weeklyError ? 'não carregou' : !cur ? 'carregando' : cur.target === 0 ? 'nenhum hábito com meta' : cmp?.previous ? `semana passada ${cmp.previous.percent}%` : 'primeira semana com meta'}
         chart={bars.length > 1 ? <MiniBars values={bars} highlight={bars.length - 1} /> : undefined}
       />

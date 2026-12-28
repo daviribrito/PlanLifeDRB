@@ -48,7 +48,7 @@ O histórico completo fica no changelog do projeto.
 | Banco de dados | Supabase Postgres, com regras de acesso por linha (RLS) em todas as tabelas | Estrutura pronta e testada; ativação na 1.0 |
 | Login e contas | Supabase Auth (cadastro, confirmação de e-mail, login, troca de senha) | Planejado para a 1.0 |
 | Avisos | Gerados quando você abre o app (sem processo contínuo) + limpeza diária agendada | Planejado para a 1.0 |
-| Assistente de IA | Provedor escolhido por você (Google Gemini ou compatível com OpenAI), chamado pela API | Pronto |
+| Assistente de IA | Gemini, Claude ou compatível com OpenAI, escolhidos automaticamente pelo tipo de pedido; conversa por voz no navegador | Pronto |
 
 Princípios:
 
@@ -72,7 +72,7 @@ Princípios:
 | **Cofre de Senhas** | Senhas cifradas com palavra mestre + verificação em duas etapas, gerador, alerta de troca e histórico. |
 | **Avisos** | Notificações dentro do app sobre agenda, hábitos, Cofre e finanças. |
 | **Assistente de IA** | Conversa que consulta e cria itens na agenda, hábitos e finanças. Sem acesso ao Cofre. |
-| **Ajustes** | Perfil e fuso horário, aparência, conta, configuração da IA e prazo de troca de senhas. |
+| **Ajustes** | Perfil e fuso horário, aparência, conta, IAs conectadas e qual responde, e prazo de troca de senhas. |
 
 ## Rotas da API
 
@@ -215,9 +215,10 @@ próprias para isso.
 | Método | Caminho | Descrição | Acesso |
 |---|---|---|---|
 | GET | `/ai/providers` | Provedores suportados e modelos sugeridos. | Login |
-| GET | `/ai/settings` | Configuração atual (a chave aparece só mascarada). | Login |
-| PUT | `/ai/settings` | Salva provedor, modelo, chave e criatividade. | Login |
-| POST | `/ai/settings/test` | Testa a conexão com o provedor. | Login |
+| GET | `/ai/settings` | IAs conectadas e regra de escolha (as chaves aparecem só mascaradas). | Login |
+| PUT | `/ai/settings` | Conecta ou altera uma IA (modelo e chave) e salva a regra de escolha e a criatividade. | Login |
+| DELETE | `/ai/connections/:provider` | Desconecta uma IA. | Login |
+| POST | `/ai/settings/test` | Testa a conexão com uma IA. | Login |
 | POST | `/ai/chat` | Envia uma mensagem; o assistente pode executar ações. | Login · Chave única |
 | GET | `/ai/conversations` | Lista conversas. | Login |
 | GET | `/ai/conversations/:id` | Mensagens de uma conversa. | Login |

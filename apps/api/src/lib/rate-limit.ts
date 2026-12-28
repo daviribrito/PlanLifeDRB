@@ -21,7 +21,7 @@ const CLEANUP_CHANCE = 0.01;
 const STALE_MS = 10 * WINDOW_MS;
 
 /** Rotas que chamam o provedor de IA (custo por chamada): limite próprio, mais baixo. */
-export const AI_ROUTES = new Set(['POST /api/ai/chat', 'POST /api/ai/settings/test']);
+export const AI_ROUTES = new Set(['POST /api/ai/chat', 'POST /api/ai/settings/test', 'POST /api/ai/study-quiz', 'POST /api/ai/study-quiz/grade']);
 
 export interface RateResult {
   ok: boolean;

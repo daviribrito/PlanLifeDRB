@@ -16,6 +16,13 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Código por tela: mapa completo de onde cada dado fica** (aguardando QA; MINOR, rota nova `GET /api/devdocs/tables`
+  e campo `columns` nas tabelas). Telas novas no mapa: **Integrações** (chaves de API e apps conectados, em `api_keys`
+  com a chave só como hash), **Autorizar app** (OAuth do conector, com registro, troca de tokens e `/api/mcp`) e a própria
+  página. Campos que faltavam: estado do cofre, novos códigos de recuperação, apagar o cofre, histórico e exclusão de
+  senha, excluir evento, arquivar e excluir hábito, desmarcar check-in, excluir lançamento, contas, metas, marcar aviso
+  como lido. Cada tabela mostra as colunas (conferidas com as migrations), e a visão **Tabelas do banco** lista, por
+  tabela, cada campo que lê ou grava nela, com busca por tabela ou coluna.
 - **Código por tela mostra as tabelas do banco** (aguardando QA; MINOR, campos novos `tables` e `alwaysTables` em
   `/api/devdocs/screens*`; sem tabela nova). Cada campo da página `/docfilescode` agora lista as tabelas que lê e
   grava (com o que cada uma guarda e quando é usada), e o cabeçalho de cada tela resume todas as tabelas dela. Os

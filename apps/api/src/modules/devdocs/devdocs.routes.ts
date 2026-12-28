@@ -8,5 +8,6 @@ export async function devdocsRoutes(app: FastifyInstance, { ctx, devdocs }: { ct
   app.addHook('preHandler', requirePermission(ctx, 'docs_codigo'));
   app.get('/screens', async () => devdocs.listScreens());
   app.get('/screens/:id', async (req) => devdocs.getScreen(req.params));
+  app.get('/tables', async () => devdocs.listTables());
   app.get('/file', async (req) => devdocs.getFile(req.query));
 }

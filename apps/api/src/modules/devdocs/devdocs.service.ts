@@ -26,6 +26,18 @@ export interface ResolvedTable {
   access: TableAccess;
   note?: string;
   what: string;
+  /** Colunas da tabela (as do app conferidas com as migrations pelo teste). */
+  columns: readonly string[];
+}
+
+/** Uma tabela com todos os campos de todas as telas que a usam: para achar onde um dado é lido ou gravado. */
+export interface TableIndexEntry {
+  table: string;
+  what: string;
+  columns: readonly string[];
+  /** true para as que toda chamada logada usa (perfis, rate_limits). */
+  always: boolean;
+  usedBy: { screenId: string; screenTitle: string; fieldId: string; fieldLabel: string; access: TableAccess; note?: string }[];
 }
 
 const screenIdSchema = z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Tela inválida') });
@@ -55,6 +67,21 @@ export class DevDocsService {
       files: [...new Set(s.fields.flatMap((f) => f.code.map((c) => c.file)))],
       tables: this.screenTables(s).map((t) => t.table),
     }));
+  }
+
+  /** Índice por tabela: o que cada uma guarda, as colunas e onde é lida ou gravada. */
+  listTables(): TableIndexEntry[] {
+    return (Object.keys(TABLES) as (keyof typeof TABLES)[]).map((name) => {
+      const r = this.resolve({ table: name, access: 'lê' });
+      const usedBy = SCREENS.flatMap((s) =>
+        s.fields.flatMap((f) =>
+          (f.tables ?? [])
+            .filter((t) => t.table === name)
+            .map((t) => ({ screenId: s.id, screenTitle: s.title, fieldId: f.id, fieldLabel: f.label, access: t.access, ...(t.note ? { note: t.note } : {}) })),
+        ),
+      );
+      return { table: r.table, what: r.what, columns: r.columns, always: ALWAYS_TABLES.some((t) => t.table === name), usedBy };
+    });
   }
 
   /** Tela com os trechos de código resolvidos a partir do arquivo atual. */
@@ -92,7 +119,7 @@ export class DevDocsService {
   private resolve(t: TableUse): ResolvedTable {
     const info = TABLES[t.table];
     const table = info.schema === 'app' ? `${this.schema}.${t.table}` : t.table;
-    return { table, access: t.access, ...(t.note ? { note: t.note } : {}), what: info.what };
+    return { table, access: t.access, ...(t.note ? { note: t.note } : {}), what: info.what, columns: info.columns };
   }
 
   /** Arquivo inteiro (só os permitidos). */

@@ -182,7 +182,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
       await scope.register(notificationsRoutes, { prefix: '/notifications', services });
       await scope.register(aiRoutes, { prefix: '/ai', services, release });
       await scope.register(versionRoutes, { release });
-      await scope.register(devdocsRoutes, { prefix: '/devdocs', ctx, devdocs: new DevDocsService() });
+      await scope.register(devdocsRoutes, { prefix: '/devdocs', ctx, devdocs: new DevDocsService(PROJECT_ROOT, ctx.config.dbSchema) });
       await scope.register(integrationsRoutes, { prefix: '/integrations', ctx, oauth: services.oauth, apiKeys: services.apiKeys });
       scope.get('/dashboard', async (req) => services.dashboard.overview(req.user.id));
       scope.get('/dashboard/week-progress', async (req) => services.dashboard.weeklyProgress(req.user.id));

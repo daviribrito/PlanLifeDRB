@@ -1,8 +1,8 @@
-import { ArrowRight, Code2, FileCode2, Pause, Play, Server, SquareMousePointer, Wrench } from 'lucide-react';
+import { ArrowRight, Code2, Database, FileCode2, Pause, Play, Server, SquareMousePointer, Wrench } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApi } from '../api/hooks';
-import type { DocCodeRole, DocField, DocFile, DocScreen, DocScreenSummary, DocSnippet } from '../api/types';
+import type { DocCodeRole, DocField, DocFile, DocScreen, DocScreenSummary, DocSnippet, DocTable, DocTableAccess } from '../api/types';
 import { PageHeader } from '../components/PageHeader';
 import { Sheet, Skeleton } from '../components/ui';
 import { fileName, tokenizeLine } from '../lib/code-tokens';
@@ -26,6 +26,16 @@ const ROLE: Record<DocCodeRole, { label: string; icon: typeof Code2 }> = {
 };
 
 const FRAME_LABEL = { page: 'Página', panel: 'Painel', sheet: 'Folha' } as const;
+
+const ACCESS: Record<DocTableAccess, { label: string; cls: string }> = {
+  lê: { label: 'Lê', cls: 'a-read' },
+  grava: { label: 'Grava', cls: 'a-write' },
+  'lê e grava': { label: 'Lê e grava', cls: 'a-both' },
+};
+
+/** "planlifedrb_dev.events" → "events"; "auth.users" fica como está (é de outro schema). */
+const tableName = (t: string) => (t.startsWith('planlifedrb') ? t.slice(t.indexOf('.') + 1) : t);
+const schemaOf = (tables: DocTable[]) => tables.find((t) => t.table.startsWith('planlifedrb'))?.table.split('.')[0];
 
 export function DocFilesCodePage() {
   const [params, setParams] = useSearchParams();
@@ -52,7 +62,7 @@ export function DocFilesCodePage() {
                   <button key={s.id} className={`dfc-nav-item${s.id === screenId ? ' on' : ''}`} style={iv(i)} onClick={() => pick(s.id)} aria-current={s.id === screenId ? 'page' : undefined}>
                     <span className="dfc-nav-title">{s.title}</span>
                     <span className="caption secondary">
-                      {s.route} · {s.fieldCount} campos
+                      {s.route} · {s.fieldCount} campos{s.tables.length > 0 && ` · ${s.tables.length} tabelas`}
                     </span>
                   </button>
                 ))}
@@ -122,6 +132,7 @@ function ScreenView({ id, summary }: { id: string; summary?: DocScreenSummary })
               </span>
             ))}
           </div>
+          <ScreenTables tables={s.tables} />
         </div>
         <button className={`btn glass sm${touring ? ' on' : ''}`} onClick={() => setTouring(!touring)} aria-pressed={touring}>
           {touring ? <Pause size={14} /> : <Play size={14} />} {touring ? 'Pausar tour' : 'Tour pelos campos'}
@@ -146,7 +157,28 @@ function ScreenView({ id, summary }: { id: string; summary?: DocScreenSummary })
         </ol>
       </section>
 
-      {field && <FieldCode key={field.id} field={field} index={s.fields.indexOf(field)} />}
+      {field && <FieldCode key={field.id} field={field} index={s.fields.indexOf(field)} always={s.alwaysTables} />}
+    </div>
+  );
+}
+
+/** Resumo no cabeçalho: cada tabela que a tela usa, uma vez, com o que ela faz nela. */
+function ScreenTables({ tables }: { tables: DocTable[] }) {
+  if (tables.length === 0) return null;
+  const schema = schemaOf(tables);
+  return (
+    <div className="dfc-tables-head">
+      <span className="caption secondary">
+        <Database size={12} aria-hidden /> Tabelas desta tela{schema && <> · schema <code>{schema}</code></>}
+      </span>
+      <ul className="dfc-pills" aria-label="Tabelas desta tela">
+        {tables.map((t) => (
+          <li key={t.table} className="pill dfc-table-pill" title={t.what}>
+            <code>{tableName(t.table)}</code>
+            <span className={`dfc-access ${ACCESS[t.access].cls}`}>{ACCESS[t.access].label}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -267,7 +299,7 @@ function BlockBody({ field: f }: { field: DocField }) {
 }
 
 /** Campo selecionado: o que faz, a chamada à API e o código de cada arquivo envolvido. */
-function FieldCode({ field, index }: { field: DocField; index: number }) {
+function FieldCode({ field, index, always }: { field: DocField; index: number; always: DocTable[] }) {
   const [tab, setTab] = useState(0);
   const [fullFile, setFullFile] = useState<DocSnippet | null>(null);
   const snip = field.code[tab] ?? field.code[0];
@@ -308,6 +340,8 @@ function FieldCode({ field, index }: { field: DocField; index: number }) {
         })}
       </ol>
 
+      {field.tables && <FieldTables tables={field.tables} always={field.api ? always : []} />}
+
       {snip && (
         <div className="dfc-snippet">
           <div className="dfc-snippet-bar">
@@ -328,6 +362,45 @@ function FieldCode({ field, index }: { field: DocField; index: number }) {
       )}
 
       {fullFile && <FileSheet snippet={fullFile} onClose={() => setFullFile(null)} />}
+    </section>
+  );
+}
+
+/** Tabelas do banco que o campo lê e grava, com o que cada uma guarda: para ajustar e dar suporte. */
+function FieldTables({ tables, always }: { tables: DocTable[]; always: DocTable[] }) {
+  return (
+    <section className="dfc-tables" aria-label="Tabelas no banco">
+      <h4 className="caption secondary dfc-tables-title">
+        <Database size={14} aria-hidden /> Tabelas no banco
+      </h4>
+      {tables.length === 0 ? (
+        <p className="secondary callout">Não usa o banco: o resultado é calculado na hora ou fica guardado no aparelho.</p>
+      ) : (
+        <ul className="dfc-table-list">
+          {tables.map((t, i) => (
+            <li key={`${t.table}:${t.access}`} style={iv(i)}>
+              <code className="dfc-table-name">{t.table}</code>
+              <span className={`dfc-access ${ACCESS[t.access].cls}`}>{ACCESS[t.access].label}</span>
+              <span className="caption secondary grow">
+                {t.note && <b>{t.note}. </b>}
+                {t.what}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {always.length > 0 && (
+        <p className="caption secondary">
+          Toda chamada logada também usa{' '}
+          {always.map((t, i) => (
+            <span key={t.table}>
+              {i > 0 && ' e '}
+              <code>{tableName(t.table)}</code> ({t.note})
+            </span>
+          ))}
+          .
+        </p>
+      )}
     </section>
   );
 }

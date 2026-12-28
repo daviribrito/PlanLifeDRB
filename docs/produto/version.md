@@ -257,7 +257,7 @@ Mapa para quem mantém o sistema. Caminhos relativos à raiz do projeto.
 | Avisos | `modules/notifications/` | `pages/Notifications.tsx`, `components/Dock.tsx` (selo) |
 | Assistente de IA | `modules/ai/` (`agent.ts` ciclo, `tools.ts` ferramentas e instruções, `providers/`) | `components/AiAssistant.tsx` |
 | Ajustes | rotas de cada módulo | `pages/Settings.tsx`, `lib/theme.ts` |
-| Permissões e página Código por tela | `lib/permissions.ts`, `modules/devdocs/` (`manifest.ts` liga cada campo aos arquivos) | `pages/DocFilesCode.tsx`, `lib/docs-access.ts`, `lib/code-tokens.ts` |
+| Permissões e página Código por tela | `lib/permissions.ts`, `modules/devdocs/` (`manifest.ts` liga cada campo aos arquivos e às tabelas do banco) | `pages/DocFilesCode.tsx`, `lib/docs-access.ts`, `lib/code-tokens.ts` |
 | Datas e fuso do usuário | `lib/dates.ts`, `lib/user-time.ts` | `lib/format.ts` |
 | Contratos de dados do front | — | `api/types.ts`, `api/hooks.ts` |
 | Visual (cores, tipografia, componentes) | — | `styles/tokens.css`, `styles/app.css`, `styles/screens.css`, `components/ui.tsx`, `components/icons.tsx`; regras em `apps/web/DESIGN.md` |

@@ -308,6 +308,43 @@
 .m-put, .m-patch { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--warning); }
 .m-delete { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
 
+/* ---------------------------------------------------------------- tabelas do banco */
+.dfc-tables-head { margin-top: var(--s-3); }
+.dfc-tables-head > .caption { display: inline-flex; align-items: center; gap: 4px; }
+.dfc-tables-head .dfc-pills { list-style: none; padding: 0; margin-top: var(--s-1); }
+.dfc-table-pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); }
+.dfc-access {
+  flex: none;
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--fill-strong);
+  color: var(--label-2);
+  white-space: nowrap;
+}
+.a-read { background: color-mix(in srgb, var(--info) 18%, transparent); color: var(--info); }
+.a-write { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--warning); }
+.a-both { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.dfc-tables { display: flex; flex-direction: column; gap: var(--s-2); }
+.dfc-tables-title { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.dfc-tables p { margin: 0; }
+.dfc-table-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dfc-table-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 6px var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--well);
+  animation: dfc-rise 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.dfc-table-name { font-weight: 600; font-size: var(--t-caption); }
+.dfc-table-list .grow { min-width: 12rem; }
+
 /* ---------------------------------------------------------------- código do campo */
 .dfc-code { display: flex; flex-direction: column; gap: var(--s-3); animation: dfc-rise var(--dur-enter) var(--ease-out) both; }
 .dfc-code-head { display: flex; gap: var(--s-3); align-items: flex-start; }

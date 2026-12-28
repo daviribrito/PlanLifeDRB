@@ -16,6 +16,11 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Código por tela mostra as tabelas do banco** (aguardando QA; MINOR, campos novos `tables` e `alwaysTables` em
+  `/api/devdocs/screens*`; sem tabela nova). Cada campo da página `/docfilescode` agora lista as tabelas que lê e
+  grava (com o que cada uma guarda e quando é usada), e o cabeçalho de cada tela resume todas as tabelas dela. Os
+  nomes saem com o schema do ambiente (`planlifedrb_dev` no preview do dev). Serve para ajustar o sistema e dar
+  suporte sem ter que seguir o código até o SQL.
 - **Perguntas da IA no plano de estudos** (aguardando QA; MINOR, rotas novas `POST /api/ai/study-quiz`,
   `POST /api/ai/study-quiz/grade` e `POST /api/routine/events/:id/occurrences/:date/postpone`; sem tabela nova).
   Numa sessão de estudo, a IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema do dia, corrige

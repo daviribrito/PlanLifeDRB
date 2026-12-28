@@ -37,6 +37,9 @@
    (`[]` quando não usa o banco). A página mostra os nomes com o schema do ambiente (`planlifedrb` ou
    `planlifedrb_dev`, ADR 0007) e lembra que toda chamada logada também lê `perfis` e conta em `rate_limits`.
    O teste falha se uma tabela citada não existir nas migrations ou se um campo com API não listar as tabelas.
+   O catálogo também traz as colunas de cada tabela (o teste confere com as migrations) e toda tabela do app precisa
+   aparecer em algum campo, ou numa lista de exceções com o motivo. `GET /api/devdocs/tables` devolve o índice por
+   tabela (a visão **Tabelas do banco** da página).
 
 ## Consequências
 

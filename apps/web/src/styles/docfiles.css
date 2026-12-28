@@ -344,6 +344,16 @@
 }
 .dfc-table-name { font-weight: 600; font-size: var(--t-caption); }
 .dfc-table-list .grow { min-width: 12rem; }
+.dfc-cols { flex-basis: 100%; }
+.dfc-cols summary { cursor: pointer; }
+.dfc-cols code { display: block; margin-top: 4px; font-size: var(--t-caption); word-break: break-word; }
+.dfc-nav-tables { border-bottom: 1px solid var(--separator); border-radius: var(--r-md) var(--r-md) 0 0; margin-bottom: var(--s-1); }
+.dfc-nav-tables .dfc-nav-title { display: inline-flex; align-items: center; gap: 6px; }
+.dfc-table-search { margin-top: var(--s-3); max-width: 28rem; }
+.dfc-index { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.dfc-index-item { display: flex; flex-direction: column; gap: var(--s-2); animation: dfc-rise var(--dur-enter) var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 12) * 40ms); }
+.dfc-index-item h3, .dfc-index-item p { margin: 0; }
+.dfc-index-item > p code { word-break: break-word; }
 
 /* ---------------------------------------------------------------- código do campo */
 .dfc-code { display: flex; flex-direction: column; gap: var(--s-3); animation: dfc-rise var(--dur-enter) var(--ease-out) both; }

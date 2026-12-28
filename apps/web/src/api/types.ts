@@ -427,6 +427,16 @@ export interface DocTable {
   access: DocTableAccess;
   note?: string;
   what: string;
+  columns: string[];
+}
+
+/** Índice por tabela (/devdocs/tables): colunas e cada campo de tela que lê ou grava a tabela. */
+export interface DocTableIndexEntry {
+  table: string;
+  what: string;
+  columns: string[];
+  always: boolean;
+  usedBy: { screenId: string; screenTitle: string; fieldId: string; fieldLabel: string; access: DocTableAccess; note?: string }[];
 }
 
 export interface DocScreenSummary {

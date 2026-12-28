@@ -49,31 +49,147 @@ export interface DocScreen {
 
 /** O que cada tabela guarda. Tabelas do app ficam no schema `planlifedrb` (no dev: `planlifedrb_dev`, ADR 0007). */
 export const TABLES = {
-  'auth.users': { schema: 'auth', what: 'Contas do Supabase Auth (e-mail e senha). Gerida pelo Supabase, fora do schema do app.' },
-  perfis: { schema: 'app', what: 'Perfil do usuário no app: nome, fuso horário, termos aceitos e layout do Início.' },
-  permissoes: { schema: 'app', what: 'Permissões extras por usuário (ex.: docs_codigo para esta página). Sem escrita pelo app.' },
-  rate_limits: { schema: 'app', what: 'Contador de chamadas por usuário ou IP, por janela de tempo (ADR 0009).' },
-  events: { schema: 'app', what: 'Eventos da agenda (únicos ou recorrentes), inclusive as sessões dos planos e os blocos dos hábitos.' },
-  event_exceptions: { schema: 'app', what: 'Datas em que um evento recorrente não acontece (ocorrência editada, excluída ou pulada).' },
-  event_completions: { schema: 'app', what: 'Ocorrências marcadas como concluídas: um registro por evento e data.' },
-  plans: { schema: 'app', what: 'Planos de estudo/rotina; as sessões ficam em events (plan_id).' },
-  habits: { schema: 'app', what: 'Hábitos: nome, ícone, cor, frequência, meta em minutos, lembrete e arquivado.' },
-  habit_checkins: { schema: 'app', what: 'Check-ins dos hábitos: um por hábito e dia, com minutos e nota.' },
-  accounts: { schema: 'app', what: 'Contas financeiras com saldo inicial; o saldo atual sai dos lançamentos.' },
-  transactions: { schema: 'app', what: 'Lançamentos de receita e despesa, em centavos, com categoria, data e conta.' },
-  budgets: { schema: 'app', what: 'Orçamento: limite mensal por categoria de despesa.' },
-  goals: { schema: 'app', what: 'Metas financeiras: valor alvo, prazo e arquivada.' },
-  goal_contributions: { schema: 'app', what: 'Aportes e retiradas de cada meta.' },
-  vault_config: { schema: 'app', what: 'Configuração do cofre: chave cifrada, 2FA, tentativas erradas, bloqueio e prazo de troca.' },
-  vault_entries: { schema: 'app', what: 'Senhas do cofre, cifradas (data_enc), com a data da última troca.' },
-  vault_recovery_codes: { schema: 'app', what: 'Códigos de recuperação do cofre (só o hash) e quando foram usados.' },
-  vault_sessions: { schema: 'app', what: 'Sessões abertas do cofre (desbloqueado), com validade.' },
-  notifications: { schema: 'app', what: 'Avisos gerados (agenda, hábitos, orçamento, metas, senhas vencendo), com lido/não lido.' },
-  ai_settings: { schema: 'app', what: 'Escolha da IA: automático ou fixa, e qual IA atende pedidos simples e complexos.' },
-  ai_connections: { schema: 'app', what: 'IAs conectadas: provedor, modelo, endereço e chave cifrada de cada uma.' },
-  ai_conversations: { schema: 'app', what: 'Conversas do assistente.' },
-  ai_messages: { schema: 'app', what: 'Mensagens das conversas, com as ações que a IA executou.' },
-} as const satisfies Record<string, { schema: 'app' | 'auth'; what: string }>;
+  'auth.users': {
+    schema: 'auth',
+    what: 'Contas do Supabase Auth (e-mail e senha). Gerida pelo Supabase, fora do schema do app.',
+    columns: ['id', 'email', 'encrypted_password', 'raw_app_meta_data'],
+  },
+  perfis: {
+    schema: 'app',
+    what: 'Perfil do usuário no app: nome, fuso horário, termos aceitos e layout do Início.',
+    columns: ['user_id', 'nome', 'termos_aceitos_em', 'versao_termos', 'ativo', 'fuso_horario', 'criado_em', 'atualizado_em', 'layout_inicio', 'notificacoes_geradas_em'],
+  },
+  permissoes: {
+    schema: 'app',
+    what: 'Permissões extras por usuário (ex.: docs_codigo para esta página). Sem escrita pelo app.',
+    columns: ['user_id', 'permissao', 'concedida_em'],
+  },
+  rate_limits: {
+    schema: 'app',
+    what: 'Contador de chamadas por usuário ou IP, por janela de tempo (ADR 0009).',
+    columns: ['bucket', 'window_start', 'hits'],
+  },
+  events: {
+    schema: 'app',
+    what: 'Eventos da agenda (únicos ou recorrentes), inclusive as sessões dos planos e os blocos dos hábitos.',
+    columns: ['id', 'user_id', 'title', 'description', 'kind', 'category', 'color', 'date', 'start_time', 'end_time', 'recurrence', 'important', 'reminder_minutes', 'plan_id', 'habit_id', 'created_at', 'updated_at'],
+  },
+  event_exceptions: {
+    schema: 'app',
+    what: 'Datas em que um evento recorrente não acontece (ocorrência editada, excluída ou pulada).',
+    columns: ['event_id', 'user_id', 'date'],
+  },
+  event_completions: {
+    schema: 'app',
+    what: 'Ocorrências marcadas como concluídas: um registro por evento e data.',
+    columns: ['event_id', 'user_id', 'date', 'completed_at'],
+  },
+  plans: {
+    schema: 'app',
+    what: 'Planos de estudo/rotina; as sessões ficam em events (plan_id).',
+    columns: ['id', 'user_id', 'title', 'description', 'kind', 'start_date', 'end_date', 'source', 'meta', 'created_at'],
+  },
+  habits: {
+    schema: 'app',
+    what: 'Hábitos: nome, ícone, cor, frequência, meta em minutos, lembrete e arquivado.',
+    columns: ['id', 'user_id', 'name', 'description', 'icon', 'color', 'category', 'template_key', 'frequency_type', 'weekdays', 'times_per_week', 'target_minutes', 'reminder_time', 'start_date', 'archived', 'created_at', 'updated_at'],
+  },
+  habit_checkins: {
+    schema: 'app',
+    what: 'Check-ins dos hábitos: um por hábito e dia, com minutos e nota.',
+    columns: ['habit_id', 'user_id', 'date', 'value', 'note', 'created_at'],
+  },
+  accounts: {
+    schema: 'app',
+    what: 'Contas financeiras com saldo inicial; o saldo atual sai dos lançamentos.',
+    columns: ['id', 'user_id', 'name', 'type', 'initial_balance_cents', 'archived', 'created_at'],
+  },
+  transactions: {
+    schema: 'app',
+    what: 'Lançamentos de receita e despesa, em centavos, com categoria, data e conta.',
+    columns: ['id', 'user_id', 'account_id', 'type', 'amount_cents', 'category', 'description', 'date', 'created_at'],
+  },
+  budgets: {
+    schema: 'app',
+    what: 'Orçamento: limite mensal por categoria de despesa.',
+    columns: ['id', 'user_id', 'month', 'category', 'limit_cents'],
+  },
+  goals: {
+    schema: 'app',
+    what: 'Metas financeiras: valor alvo, prazo e arquivada.',
+    columns: ['id', 'user_id', 'name', 'kind', 'target_cents', 'deadline', 'description', 'archived', 'created_at'],
+  },
+  goal_contributions: {
+    schema: 'app',
+    what: 'Aportes e retiradas de cada meta.',
+    columns: ['id', 'goal_id', 'user_id', 'amount_cents', 'date', 'note', 'created_at'],
+  },
+  vault_config: {
+    schema: 'app',
+    what: 'Configuração do cofre: chave cifrada, 2FA, tentativas erradas, bloqueio e prazo de troca.',
+    columns: ['user_id', 'salt', 'kdf', 'wrapped_dek', 'totp_secret_enc', 'totp_confirmed', 'last_totp_step', 'failed_attempts', 'locked_until', 'rotation_days', 'created_at', 'updated_at'],
+  },
+  vault_entries: {
+    schema: 'app',
+    what: 'Senhas do cofre, cifradas (data_enc), com a data da última troca.',
+    columns: ['id', 'user_id', 'data_enc', 'created_at', 'password_changed_at', 'updated_at'],
+  },
+  vault_recovery_codes: {
+    schema: 'app',
+    what: 'Códigos de recuperação do cofre (só o hash) e quando foram usados.',
+    columns: ['id', 'user_id', 'code_hash', 'used_at'],
+  },
+  vault_sessions: {
+    schema: 'app',
+    what: 'Sessões abertas do cofre (desbloqueado), com validade.',
+    columns: ['user_id', 'token_hash', 'dek_enc', 'expires_at', 'created_at'],
+  },
+  notifications: {
+    schema: 'app',
+    what: 'Avisos gerados (agenda, hábitos, orçamento, metas, senhas vencendo), com lido/não lido.',
+    columns: ['id', 'user_id', 'type', 'title', 'body', 'link', 'severity', 'dedupe_key', 'due_at', 'read_at', 'created_at'],
+  },
+  ai_settings: {
+    schema: 'app',
+    what: 'Escolha da IA: automático ou fixa, e qual IA atende pedidos simples e complexos.',
+    columns: ['user_id', 'provider', 'model', 'api_key_enc', 'base_url', 'temperature', 'updated_at', 'routing', 'simple_provider', 'complex_provider'],
+  },
+  ai_connections: {
+    schema: 'app',
+    what: 'IAs conectadas: provedor, modelo, endereço e chave cifrada de cada uma.',
+    columns: ['user_id', 'provider', 'model', 'api_key_enc', 'base_url', 'updated_at'],
+  },
+  ai_conversations: {
+    schema: 'app',
+    what: 'Conversas do assistente.',
+    columns: ['id', 'user_id', 'title', 'created_at', 'updated_at'],
+  },
+  ai_messages: {
+    schema: 'app',
+    what: 'Mensagens das conversas, com as ações que a IA executou.',
+    columns: ['id', 'conversation_id', 'user_id', 'role', 'content', 'actions', 'created_at', 'provider', 'model', 'route_reason'],
+  },
+  api_keys: {
+    schema: 'app',
+    what: 'Chaves de API e tokens de acesso do OAuth: nome, prefixo, hash da chave (key_hash), escopos, origem (manual ou oauth), validade, último uso e revogação. A chave em texto nunca é guardada.',
+    columns: ['id', 'user_id', 'name', 'prefix', 'key_hash', 'scopes', 'source', 'client_id', 'created_at', 'expires_at', 'last_used_at', 'revoked_at'],
+  },
+  oauth_clients: {
+    schema: 'app',
+    what: 'Apps que se registraram no OAuth (ex.: Claude): nome e endereços de retorno.',
+    columns: ['client_id', 'client_name', 'redirect_uris', 'created_at'],
+  },
+  oauth_codes: {
+    schema: 'app',
+    what: 'Códigos de autorização de uso único (só o hash), com PKCE, escopos, validade curta e quando foram usados.',
+    columns: ['code_hash', 'client_id', 'user_id', 'redirect_uri', 'code_challenge', 'scopes', 'expires_at', 'used_at', 'created_at'],
+  },
+  oauth_refresh_tokens: {
+    schema: 'app',
+    what: 'Tokens de renovação do OAuth (só o hash) por usuário e app, com validade e revogação.',
+    columns: ['token_hash', 'client_id', 'user_id', 'scopes', 'expires_at', 'revoked_at', 'created_at'],
+  },
+} as const satisfies Record<string, { schema: 'app' | 'auth'; what: string; columns: readonly string[] }>;
 
 export type TableName = keyof typeof TABLES;
 export type TableAccess = 'lê' | 'grava' | 'lê e grava';
@@ -95,6 +211,7 @@ const use = (access: TableAccess) => (table: TableName, note?: string): TableUse
 const grava = use('grava');
 const leGrava = use('lê e grava');
 const le = (...names: TableName[]): TableUse[] => names.map((t) => use('lê')(t));
+const leNota = use('lê');
 
 const AGENDA = le('events', 'event_exceptions', 'event_completions');
 const HABITOS = le('habits', 'habit_checkins');
@@ -135,6 +252,9 @@ const SETTINGS = W('pages/Settings.tsx');
 const AI = W('components/AiAssistant.tsx');
 const QUIZ = W('components/StudyQuizSheet.tsx');
 const QUIZ_LIB = A('modules/ai/study-quiz.ts');
+const INTEG = W('components/integrations/IntegrationsSection.tsx');
+const OAUTH_PAGE = W('pages/OAuthAuthorize.tsx');
+const KEYS_LIB = A('lib/api-keys.ts');
 
 export const SCREENS: DocScreen[] = [
   {
@@ -240,6 +360,15 @@ export const SCREENS: DocScreen[] = [
         tables: [leGrava('events', 'cria ou altera; "esta e as próximas" divide a série em dois eventos'), leGrava('event_exceptions', 'editar só uma ocorrência ou dividir a série'), grava('event_completions', 'ao dividir a série, as conclusões seguintes passam para o evento novo')],
         code: [tela(EVENT, "if (!def) return api('/routine/events'", 10), rota('routine/routine.routes.ts', "app.post('/events'", 2), servico('routine/routine.service.ts', 'async createEvent(', 34), servico('routine/routine.service.ts', 'async updateEvent(')],
       },
+      {
+        id: 'excluir',
+        label: 'Excluir',
+        kind: 'button',
+        what: 'Exclui o evento, só esta ocorrência ou esta e as próximas.',
+        api: { method: 'DELETE', path: '/api/routine/events/:id' },
+        tables: [leGrava('events', 'apaga o evento (exceções e conclusões saem em cascata); "esta e as próximas" encurta a série'), grava('event_exceptions', 'excluir só esta ocorrência'), grava('event_completions', 'apaga as conclusões das ocorrências removidas')],
+        code: [tela(EVENT, '() => api(`/routine/events/${def!.id}?scope=', 3), rota('routine/routine.routes.ts', "app.delete('/events/:id'", 5), servico('routine/routine.service.ts', 'async deleteEvent(', 30)],
+      },
     ],
   },
   {
@@ -334,11 +463,11 @@ export const SCREENS: DocScreen[] = [
       { id: 'adicionar', label: 'Adicionar hábito', kind: 'button', what: 'Abre os modelos prontos ou um hábito em branco.', api: { method: 'GET', path: '/api/habits/templates' }, tables: [], code: [tela(HABITS, '/> Adicionar hábito', 2), tela(HABITS, 'function AddHabitSheet(', 24), rota('habits/habits.routes.ts', "app.get('/templates'", 2)] },
       { id: 'kpis', label: 'KPIs', kind: 'kpi', what: 'Feitos hoje, sequência, ritmo da semana (esperado até hoje pelos dias programados de cada hábito).', api: { method: 'GET', path: '/api/habits' }, tables: le('habits', 'habit_checkins', 'events'), code: [tela(HABITS, 'function KpiBand(', 30), apoio(W('lib/home-calc.ts'), 'export function habitsPace(', 7), rota('habits/habits.routes.ts', "app.get('/'", 2), servico('habits/habits.service.ts', 'async list(')] },
       { id: 'cartao', label: 'Cartão do hábito', kind: 'card', what: 'Toque marca o dia; o botão de nota abre o registro.', api: { method: 'PUT', path: '/api/habits/:id/checkins/:date' }, tables: CHECKIN, code: [tela(HABITS, 'function HabitCard(', 40), servico('habits/habits.service.ts', 'async checkin(')] },
-      { id: 'registro', label: 'Registrar minutos / nota', kind: 'input', what: 'Dia, minutos e nota do check-in.', code: [tela(HABITS, 'function CheckinSheet(', 30), tela(HABITS, '<span>Minutos', 4)] },
+      { id: 'registro', label: 'Registrar minutos / nota', kind: 'input', what: 'Dia, minutos e nota do check-in; Desmarcar apaga o check-in do dia.', api: { method: 'PUT', path: '/api/habits/:id/checkins/:date' }, tables: CHECKIN, code: [tela(HABITS, 'function CheckinSheet(', 30), tela(HABITS, '<span>Minutos', 4), tela(HABITS, 'const undo = useAction', 1), servico('habits/habits.service.ts', 'async uncheck(', 14)] },
       { id: 'semanal', label: 'Semana a semana', kind: 'chart', what: 'Cumprimento por semana nas últimas semanas.', api: { method: 'GET', path: '/api/habits/weekly' }, tables: HABITOS, code: [tela(HABITS, 'id="hb-weekly-title"', 20), rota('habits/habits.routes.ts', "app.get('/weekly'", 2), servico('habits/habits.service.ts', 'async weekly(')] },
       { id: 'horarios', label: 'Horários dos check-ins', kind: 'chart', what: 'Em que horas do dia os check-ins acontecem.', api: { method: 'GET', path: '/api/habits/checkin-times' }, tables: HABITOS, code: [tela(HABITS, 'function HoursBlock(', 22), rota('habits/habits.routes.ts', "app.get('/checkin-times'", 2), servico('habits/habits.service.ts', 'async checkinTimes(')] },
       { id: 'detalhe', label: 'Detalhe do hábito', kind: 'card', what: 'Mapa de calor do ano e histórico.', api: { method: 'GET', path: '/api/habits/:id/history' }, tables: HABITOS, code: [tela(HABITS, 'function HabitDetailSheet(', 30), rota('habits/habits.routes.ts', "app.get('/:id/history'", 4), servico('habits/habits.service.ts', 'async history(')] },
-      { id: 'arquivados', label: 'Arquivados', kind: 'list', what: 'Hábitos arquivados; restaurar ou excluir.', code: [tela(HABITS, 'function ArchivedSection(', 30)] },
+      { id: 'arquivados', label: 'Arquivados', kind: 'list', what: 'Hábitos arquivados; restaurar (tira o arquivado) ou excluir.', api: { method: 'PATCH', path: '/api/habits/:id' }, tables: [leGrava('habits', 'restaurar muda archived para falso')], code: [tela(HABITS, 'function ArchivedSection(', 30), tela(HABITS, 'const restore = useAction', 1), rota('habits/habits.routes.ts', "app.patch('/:id'", 1), servico('habits/habits.service.ts', 'async update(', 30)] },
     ],
   },
   {
@@ -355,6 +484,16 @@ export const SCREENS: DocScreen[] = [
       { id: 'meta', label: 'Meta diária (min)', kind: 'input', what: 'Minutos esperados por dia (opcional).', code: [tela(HABITS, '<span>Meta diária (min)</span>', 4)] },
       { id: 'lembrete', label: 'Lembrar às', kind: 'input', what: 'Horário do aviso; pode virar bloco na agenda.', code: [tela(HABITS, '<span>Lembrar às</span>', 30)] },
       { id: 'salvar', label: 'Salvar', kind: 'button', what: 'Cria (POST) ou altera (PATCH) o hábito.', api: { method: 'POST', path: '/api/habits' }, tables: [leGrava('habits'), grava('events', 'só ao criar com lembrete na agenda: cria o bloco ligado ao hábito')], code: [tela(HABITS, 'function HabitForm(', 50), rota('habits/habits.routes.ts', "app.post('/'", 2), servico('habits/habits.service.ts', 'async create(', 40), servico('habits/habits.service.ts', 'async update(')] },
+      { id: 'arquivar', label: 'Arquivar', kind: 'button', what: 'Tira o hábito da lista sem apagar o histórico.', api: { method: 'PATCH', path: '/api/habits/:id' }, tables: [leGrava('habits', 'archived = verdadeiro')], code: [tela(HABITS, 'const archive = useAction', 3), rota('habits/habits.routes.ts', "app.patch('/:id'", 1), servico('habits/habits.service.ts', 'async update(', 30)] },
+      {
+        id: 'excluir',
+        label: 'Excluir hábito',
+        kind: 'button',
+        what: 'Pede confirmação e apaga o hábito com todo o histórico.',
+        api: { method: 'DELETE', path: '/api/habits/:id' },
+        tables: [leGrava('habits', 'apaga o hábito'), grava('habit_checkins', 'check-ins apagados em cascata'), grava('events', 'blocos da agenda ligados ao hábito saem em cascata')],
+        code: [tela(HABITS, 'function DeleteHabitSheet(', 12), rota('habits/habits.routes.ts', "app.delete('/:id'", 4), servico('habits/habits.service.ts', 'async delete(', 4)],
+      },
     ],
   },
   {
@@ -364,12 +503,12 @@ export const SCREENS: DocScreen[] = [
     frame: 'page',
     summary: 'Resumo do mês, fluxo de caixa, gastos, orçamento, metas, lançamentos e simulador.',
     fields: [
-      { id: 'meta', label: 'Nova meta', kind: 'button', what: 'Abre a folha de meta.', code: [tela(FINANCE, '/> Nova meta', 2), tela(FINANCE, 'function GoalSheet(', 30)] },
+      { id: 'meta', label: 'Nova meta', kind: 'button', what: 'Abre a folha de meta: criar, editar ou excluir (valor alvo, prazo, aporte inicial).', api: { method: 'POST', path: '/api/finance/goals' }, tables: [leGrava('goals', 'cria, edita, arquiva ou exclui a meta'), grava('goal_contributions', 'aporte inicial ao criar; excluir a meta apaga os aportes em cascata')], code: [tela(FINANCE, '/> Nova meta', 2), tela(FINANCE, 'function GoalSheet(', 30), rota('finance/finance.routes.ts', "app.post('/goals'", 1), servico('finance/finance.service.ts', 'async createGoal(', 30), servico('finance/finance.service.ts', 'async deleteGoal(', 12)] },
       { id: 'lancamento', label: 'Lançamento', kind: 'button', what: 'Abre a folha de lançamento (despesa por padrão).', code: [tela(FINANCE, '/> Lançamento', 2)] },
       { id: 'kpis', label: 'Resumo do mês', kind: 'kpi', what: 'Saldo, entradas, saídas e reserva.', api: { method: 'GET', path: '/api/finance/summary' }, tables: [...le('accounts'), ...MES, ...METAS], code: [tela(FINANCE, 'function FinTile(', 15), rota('finance/finance.routes.ts', "app.get('/summary'", 2), servico('finance/finance.service.ts', 'async summary(', 30)] },
       { id: 'fluxo', label: 'Fluxo de caixa', kind: 'chart', what: 'Barras de entrada e saída dos últimos 6 meses.', api: { method: 'GET', path: '/api/finance/reports/cashflow' }, tables: MES, code: [tela(FINANCE, 'function CashflowBars(', 30), servico('finance/finance.service.ts', 'async cashflow(')] },
       { id: 'gastos', label: 'Gastos do mês', kind: 'chart', what: 'Categorias com mais gastos.', tables: MES, code: [tela(FINANCE, 'function SpendCard(', 25), servico('finance/finance.service.ts', 'async monthReport(', 30)] },
-      { id: 'orcamento', label: 'Orçamento', kind: 'card', what: 'Limite por categoria e quanto já foi usado.', api: { method: 'PUT', path: '/api/finance/budgets' }, tables: [leGrava('budgets'), ...le('transactions')], code: [tela(FINANCE, 'function BudgetCard(', 38), tela(FINANCE, 'function BudgetSheet(', 30), rota('finance/finance.routes.ts', "app.put('/budgets'", 2), servico('finance/finance.service.ts', 'async upsertBudget(')] },
+      { id: 'orcamento', label: 'Orçamento', kind: 'card', what: 'Limite por categoria e quanto já foi usado.', api: { method: 'PUT', path: '/api/finance/budgets' }, tables: [leGrava('budgets', 'define, troca ou remove o limite do mês por categoria'), ...le('transactions')], code: [tela(FINANCE, 'function BudgetCard(', 38), tela(FINANCE, 'function BudgetSheet(', 30), rota('finance/finance.routes.ts', "app.put('/budgets'", 2), servico('finance/finance.service.ts', 'async upsertBudget(')] },
       { id: 'metas', label: 'Metas e objetivos', kind: 'list', what: 'Progresso das metas; aportar ou retirar.', api: { method: 'GET', path: '/api/finance/goals' }, tables: METAS, code: [tela(FINANCE, 'function GoalCard(', 40), rota('finance/finance.routes.ts', "app.get('/goals'", 2), servico('finance/finance.service.ts', 'async listGoals(')] },
       { id: 'lancamentos', label: 'Lançamentos', kind: 'list', what: 'Últimos 40 lançamentos, com filtro por tipo.', api: { method: 'GET', path: '/api/finance/transactions' }, tables: le('transactions'), code: [tela(FINANCE, '<h2>Lançamentos</h2>', 30), rota('finance/finance.routes.ts', "app.get('/transactions'", 2), servico('finance/finance.service.ts', 'async listTransactions(')] },
       { id: 'simulador', label: 'Simulador', kind: 'card', what: 'Quanto guardar por mês para chegar a um valor.', api: { method: 'POST', path: '/api/finance/simulate' }, tables: [], code: [tela(FINANCE, 'function Simulator(', 40), rota('finance/finance.routes.ts', "app.post('/simulate'", 2), apoio(A('modules/finance/finance-calc.ts'), 'export function', 30)] },
@@ -386,9 +525,10 @@ export const SCREENS: DocScreen[] = [
       { id: 'categoria', label: 'Categoria', kind: 'select', what: 'Categorias de receita ou despesa.', api: { method: 'GET', path: '/api/finance/categories' }, tables: [], code: [tela(FINANCE, '<span>Categoria</span>', 8), rota('finance/finance.routes.ts', "app.get('/categories'", 2)] },
       { id: 'data', label: 'Data', kind: 'input', what: 'Dia do lançamento.', code: [tela(FINANCE, '<span>Data</span>', 4)] },
       { id: 'descricao', label: 'Descrição', kind: 'input', what: 'Texto livre.', code: [tela(FINANCE, '<span>Descrição</span>', 4)] },
-      { id: 'conta', label: 'Conta', kind: 'select', what: 'Conta de origem (opcional).', tables: [leGrava('accounts', 'a folha de conta cria e edita contas')], code: [tela(FINANCE, '<span>Conta</span>', 10), tela(FINANCE, 'function AccountSheet(', 30)] },
+      { id: 'conta', label: 'Conta', kind: 'select', what: 'Conta de origem (opcional).', api: { method: 'POST', path: '/api/finance/accounts' }, tables: [leGrava('accounts', 'a folha de conta cria, edita e exclui contas'), grava('transactions', 'excluir a conta deixa os lançamentos dela sem conta (account_id vazio)')], code: [tela(FINANCE, '<span>Conta</span>', 10), tela(FINANCE, 'function AccountSheet(', 30), rota('finance/finance.routes.ts', "app.post('/accounts'", 1), servico('finance/finance.service.ts', 'async createAccount(', 20), servico('finance/finance.service.ts', 'async deleteAccount(', 8)] },
       { id: 'salvar', label: 'Salvar', kind: 'button', what: 'Cria (POST) ou altera (PATCH) o lançamento.', api: { method: 'POST', path: '/api/finance/transactions' }, tables: [leGrava('transactions'), ...le('accounts')], code: [tela(FINANCE, 'function TxSheet(', 30), rota('finance/finance.routes.ts', "app.post('/transactions'", 2), servico('finance/finance.service.ts', 'async createTransaction(')] },
-      { id: 'aporte', label: 'Aporte em meta', kind: 'input', what: 'Valor, data e observação do aporte/retirada.', api: { method: 'POST', path: '/api/finance/goals/:id/contributions' }, tables: [grava('goal_contributions'), ...le('goals')], code: [tela(FINANCE, 'function ContribSheet(', 30), rota('finance/finance.routes.ts', "app.post('/goals/:id/contributions'", 3), servico('finance/finance.service.ts', 'async addContribution(')] },
+      { id: 'aporte', label: 'Aporte em meta', kind: 'input', what: 'Valor, data e observação do aporte/retirada.', api: { method: 'POST', path: '/api/finance/goals/:id/contributions' }, tables: [leGrava('goal_contributions', 'grava o aporte ou retirada; a lixeira remove'), ...le('goals')], code: [tela(FINANCE, 'function ContribSheet(', 30), rota('finance/finance.routes.ts', "app.post('/goals/:id/contributions'", 3), servico('finance/finance.service.ts', 'async addContribution(')] },
+      { id: 'excluir', label: 'Excluir lançamento', kind: 'button', what: 'Apaga o lançamento; saldo, relatórios e orçamento recalculam.', api: { method: 'DELETE', path: '/api/finance/transactions/:id' }, tables: [leGrava('transactions', 'apaga o lançamento')], code: [tela(FINANCE, 'const del = useAction(() => api(`/finance/transactions/${tx!.id}`', 1), rota('finance/finance.routes.ts', "app.delete('/transactions/:id'", 4), servico('finance/finance.service.ts', 'async deleteTransaction(', 6)] },
     ],
   },
   {
@@ -405,6 +545,33 @@ export const SCREENS: DocScreen[] = [
       { id: 'lista', label: 'Lista de senhas', kind: 'list', what: 'Entradas com selo de validade e força.', api: { method: 'GET', path: '/api/vault/entries' }, tables: le('vault_sessions', 'vault_entries', 'vault_config'), code: [tela(VAULT, 'function VaultOpen(', 40), rota('vault/vault.routes.ts', "app.get('/entries'", 4), servico('vault/vault.service.ts', 'async listEntries(')] },
       { id: 'copiar', label: 'Copiar senha', kind: 'button', what: 'Revela a senha só para copiar; não fica na tela.', api: { method: 'POST', path: '/api/vault/entries/:id/reveal' }, tables: le('vault_sessions', 'vault_entries'), code: [tela(VAULT, 'aria-label={`Copiar senha de', 4), rota('vault/vault.routes.ts', "app.post('/entries/:id/reveal'", 2), servico('vault/vault.service.ts', 'async revealPassword(')] },
       { id: 'nova', label: 'Nova senha', kind: 'button', what: 'Abre a folha de entrada.', code: [tela(VAULT, '/> Nova senha', 2)] },
+      {
+        id: 'status',
+        label: 'Estado do cofre',
+        kind: 'kpi',
+        what: 'Se o cofre está configurado, bloqueado ou aberto, quantas senhas vencem e quantos códigos de recuperação restam.',
+        api: { method: 'GET', path: '/api/vault/status' },
+        tables: [...le('vault_config', 'vault_entries', 'vault_recovery_codes'), leNota('vault_sessions', 'confere se a sessão do cofre está aberta')],
+        code: [apoio(W('components/vault/vault-state.ts'), "api<VaultStatus>('/vault/status'", 3), rota('vault/vault.routes.ts', "app.get('/status'", 1), servico('vault/vault.service.ts', 'async status(', 14)],
+      },
+      {
+        id: 'codigos',
+        label: 'Gerar novos códigos de recuperação',
+        kind: 'button',
+        what: 'Confirma com a palavra mestre e o 2FA (ou um código) e troca todos os códigos de recuperação; os novos aparecem uma vez.',
+        api: { method: 'POST', path: '/api/vault/recovery-codes' },
+        tables: [leNota('vault_sessions', 'cofre precisa estar aberto'), leGrava('vault_config', 'confere a palavra mestre e conta tentativas erradas'), grava('vault_recovery_codes', 'apaga os antigos e grava os novos (só o hash)'), grava('notifications', 'aviso de segurança')],
+        code: [tela(W('components/vault/RegenerateCodesSheet.tsx'), "'/vault/recovery-codes'", 3), rota('vault/vault.routes.ts', "app.post('/recovery-codes'", 5), servico('vault/vault.service.ts', 'async regenerateRecoveryCodes(', 30)],
+      },
+      {
+        id: 'reset',
+        label: 'Apagar o cofre e recomeçar',
+        kind: 'button',
+        what: 'Com a senha de login e a frase de confirmação, apaga todas as senhas, os códigos e a configuração do cofre.',
+        api: { method: 'POST', path: '/api/vault/reset' },
+        tables: [leNota('auth.users', 'confere a senha de login no Supabase Auth'), leGrava('vault_config', 'conta tentativas erradas; depois apaga'), grava('vault_entries', 'apaga todas as senhas'), grava('vault_recovery_codes', 'apaga os códigos'), grava('vault_sessions', 'encerra as sessões do cofre'), grava('notifications', 'apaga os avisos de senha vencendo e grava um aviso de segurança')],
+        code: [tela(W('components/vault/ResetVaultSheet.tsx'), "'/vault/reset'", 3), rota('vault/vault.routes.ts', "app.post('/reset'", 6), servico('vault/vault.service.ts', 'async reset(', 45)],
+      },
     ],
   },
   {
@@ -422,6 +589,8 @@ export const SCREENS: DocScreen[] = [
       { id: 'gerador', label: 'Gerador', kind: 'card', what: 'Tamanho e tipos de caractere da senha gerada.', api: { method: 'POST', path: '/api/vault/generate' }, tables: [], code: [tela(VAULT, 'function Generator(', 40), rota('vault/vault.routes.ts', "app.post('/generate'", 2), apoio(A('lib/password-generator.ts'), 'export function', 25)] },
       { id: 'notas', label: 'Notas', kind: 'textarea', what: 'Texto livre (cifrado).', code: [tela(VAULT, '<span>Notas</span>', 4)] },
       { id: 'salvar', label: 'Salvar', kind: 'button', what: 'Cifra e grava a entrada.', api: { method: 'POST', path: '/api/vault/entries' }, tables: [leGrava('vault_entries', 'dados cifrados'), ...le('vault_sessions')], code: [tela(VAULT, 'export function EntrySheet(', 40), rota('vault/vault.routes.ts', "app.post('/entries'", 2), servico('vault/vault.service.ts', 'async createEntry(', 26)] },
+      { id: 'historico', label: 'Histórico de senhas', kind: 'list', what: 'Senhas anteriores da entrada, com a data de troca.', api: { method: 'GET', path: '/api/vault/entries/:id/history' }, tables: [...le('vault_sessions'), leNota('vault_entries', 'o histórico fica cifrado dentro de data_enc')], code: [tela(VAULT, '`/vault/entries/${entry.id}/history`', 1), rota('vault/vault.routes.ts', "app.get('/entries/:id/history'", 1), servico('vault/vault.service.ts', 'async passwordHistory(', 14)] },
+      { id: 'excluir', label: 'Excluir senha', kind: 'button', what: 'Apaga a entrada do cofre.', api: { method: 'DELETE', path: '/api/vault/entries/:id' }, tables: [...le('vault_sessions'), leGrava('vault_entries', 'apaga a entrada')], code: [tela(VAULT, 'const del = useAction(() => api(`/vault/entries/${entry!.id}`', 1), rota('vault/vault.routes.ts', "app.delete('/entries/:id'", 4), servico('vault/vault.service.ts', 'async deleteEntry(', 8)] },
     ],
   },
   {
@@ -435,6 +604,7 @@ export const SCREENS: DocScreen[] = [
       { id: 'lertodos', label: 'Marcar tudo como lido', kind: 'button', what: 'Zera o contador de não lidos.', api: { method: 'POST', path: '/api/notifications/read-all' }, tables: [grava('notifications', 'preenche read_at')], code: [tela(NOTIF, '/> Marcar tudo como lido', 2), rota('notifications/notifications.routes.ts', "app.post('/read-all'", 2), servico('notifications/notifications.service.ts', 'async markAllRead(')] },
       { id: 'lista', label: 'Lista de avisos', kind: 'list', what: 'Últimos 100 avisos, atualizados a cada 30 s.', api: { method: 'GET', path: '/api/notifications' }, tables: le('notifications'), code: [tela(NOTIF, "'/notifications?limit=100'", 10), rota('notifications/notifications.routes.ts', "app.get('/'", 4), servico('notifications/notifications.service.ts', 'async list(')] },
       { id: 'excluir', label: 'Excluir aviso', kind: 'button', what: 'Remove um aviso.', api: { method: 'DELETE', path: '/api/notifications/:id' }, tables: [grava('notifications', 'apaga o aviso')], code: [tela(NOTIF, '`/notifications/${id}`', 2), rota('notifications/notifications.routes.ts', "app.delete('/:id'", 4), servico('notifications/notifications.service.ts', 'async delete(')] },
+      { id: 'lido', label: 'Marcar como lido / não lido', kind: 'toggle', what: 'Liga e desliga o lido de um aviso; o contador do menu acompanha.', api: { method: 'POST', path: '/api/notifications/:id/read' }, tables: [grava('notifications', 'preenche ou limpa read_at')], code: [tela(NOTIF, 'const markRead = useAction', 1), rota('notifications/notifications.routes.ts', "app.post('/:id/read'", 2), servico('notifications/notifications.service.ts', 'async markRead(', 12)] },
     ],
   },
   {
@@ -447,7 +617,7 @@ export const SCREENS: DocScreen[] = [
       { id: 'perfil', label: 'Nome, e-mail e fuso', kind: 'input', what: 'O fuso define o que é "hoje" na agenda e nos avisos.', api: { method: 'PATCH', path: '/api/auth/me' }, tables: [leGrava('perfis', 'nome e fuso_horario')], code: [tela(SETTINGS, 'function ProfileSection(', 40), rota('auth/auth.routes.ts', "app.patch('/me'", 3), servico('auth/auth.service.ts', 'async updateProfile(')] },
       { id: 'aparencia', label: 'Tema e paleta', kind: 'select', what: 'Fica salvo no aparelho (localStorage).', tables: [], code: [tela(SETTINGS, 'function AppearanceSection(', 46), apoio(W('lib/theme.ts'), 'export function setPalette', 10)] },
       { id: 'menu', label: 'Menu lateral ou superior', kind: 'select', what: 'No computador mostra só o dock ou só as abas no topo. Fica salvo no aparelho (localStorage).', tables: [], code: [tela(SETTINGS, '<span>Menu</span>', 3), apoio(W('lib/nav-layout.ts'), 'export function setNavLayout', 9)] },
-      { id: 'conta', label: 'Trocar senha / Sair', kind: 'button', what: 'Senha trocada no Supabase; sair limpa o token.', tables: [grava('auth.users', 'troca de senha no Supabase Auth')], code: [tela(SETTINGS, 'function AccountSection(', 44)] },
+      { id: 'conta', label: 'Trocar senha / Sair', kind: 'button', what: 'Chama POST /api/auth/password e POST /api/auth/logout, que hoje não existem na API: a troca de senha volta erro e Sair só apaga o token deste aparelho.', tables: [], code: [tela(SETTINGS, 'function AccountSection(', 44)] },
       { id: 'provedor', label: 'IAs conectadas', kind: 'list', what: 'Gemini, Claude e compatível com OpenAI: cada IA com o seu modelo e a sua chave (ADR 0011); o modelo padrão vem da API.', api: { method: 'GET', path: '/api/ai/providers' }, tables: [...le('ai_connections', 'ai_settings')], code: [tela(SETTINGS, 'function AiConnectionRow(', 30), rota('ai/ai.routes.ts', "app.get('/providers'", 2), servico('ai/ai.service.ts', 'export const AI_PROVIDERS', 40)] },
       { id: 'escolha', label: 'Qual IA responde', kind: 'select', what: 'Automático (simples → Gemini, complexos → Claude, configurável) ou sempre a mesma IA.', api: { method: 'PUT', path: '/api/ai/settings' }, tables: [leGrava('ai_settings', 'modo e IA de cada tipo de pedido'), ...le('ai_connections')], code: [tela(SETTINGS, '<span>Escolha</span>', 14), servico('ai/ai.service.ts', 'private choose(', 10), apoio(A('modules/ai/router.ts'), 'export function classify', 16)] },
       { id: 'desconectar', label: 'Desconectar IA', kind: 'button', what: 'Apaga o modelo e a chave dessa IA.', api: { method: 'DELETE', path: '/api/ai/connections/:provider' }, tables: [grava('ai_connections', 'apaga o modelo e a chave dessa IA'), ...le('ai_settings')], code: [tela(SETTINGS, '`/ai/connections/${meta.id}`', 2), rota('ai/ai.routes.ts', "app.delete('/connections/:provider'", 1), servico('ai/ai.service.ts', 'async deleteConnection(', 5)] },
@@ -485,6 +655,104 @@ export const SCREENS: DocScreen[] = [
       { id: 'qual-ia', label: 'Pergunta "por qual IA?"', kind: 'list', what: 'Quando o pedido cita uma IA no meio da frase (Google, Gemini, Claude, Opus, Sonnet…), o assistente não troca sozinho: pergunta por qual IA fazer e mostra botões; a resposta (tocada, digitada ou falada) executa o pedido nessa IA.', api: { method: 'POST', path: '/api/ai/chat' }, tables: [leGrava('ai_messages', 'guarda a pergunta pendente e lê na resposta')], code: [tela(AI, 'className="ai-choices"', 9), servico('ai/ai.service.ts', 'private askWhichAi(', 9), servico('ai/ai.service.ts', 'private async pendingAiQuestion(', 12), apoio(A('modules/ai/router.ts'), 'export function aiMention(', 14), apoio(A('modules/ai/router.ts'), 'export function choiceOnly(', 20)] },
       { id: 'acoes', label: 'Ações executadas', kind: 'list', what: 'Cada ferramenta que a IA rodou (criar evento, hábito, lançamento…), com ok ou erro.', tables: [grava('events', 'criar, alterar ou excluir evento'), grava('plans', 'criar ou excluir plano'), grava('habits', 'criar hábito'), grava('habit_checkins', 'check-in'), grava('transactions', 'lançamento'), grava('goals', 'meta'), grava('goal_contributions', 'aporte'), grava('budgets', 'orçamento')], code: [tela(AI, 'className="ai-actions"', 12), apoio(A('modules/ai/tools.ts'), 'export function buildTools', 30), apoio(A('modules/ai/tools.ts'), 'export async function executeTool', 16)] },
       { id: 'enviar', label: 'Enviar', kind: 'button', what: 'Mesmo efeito do Enter.', code: [tela(AI, 'aria-label="Enviar"', 3)] },
+    ],
+  },
+  {
+    id: 'integracoes',
+    title: 'Integrações (chaves de API e apps)',
+    route: '/config → Integrações',
+    frame: 'page',
+    summary:
+      'Chaves de API para scripts e agentes (Claude Code) e os apps conectados pelo OAuth (conector do Claude). Tudo fica em planlifedrb.api_keys: a chave inteira nunca vai para o banco, só o hash SHA-256 (key_hash) e o prefixo para reconhecer. Só funciona com a sessão do navegador, nunca com outra chave.',
+    fields: [
+      { id: 'mcp', label: 'Endereço do conector (MCP)', kind: 'input', what: 'Endereço para cadastrar o PlanLife como conector personalizado no Claude; montado no navegador.', tables: [], code: [tela(INTEG, '<span>Endereço do conector (MCP)</span>', 9)] },
+      {
+        id: 'apps',
+        label: 'Apps conectados',
+        kind: 'list',
+        what: 'Apps que entraram pelo OAuth (ex.: Claude), com as permissões, a data da conexão e o último uso.',
+        api: { method: 'GET', path: '/api/integrations/apps' },
+        tables: [leNota('oauth_refresh_tokens', 'uma autorização ativa por app'), leNota('oauth_clients', 'nome do app'), leNota('api_keys', 'último uso dos tokens de acesso do app (source oauth)')],
+        code: [tela(INTEG, "useApi<ConnectedApp[]>('/integrations/apps')", 1), tela(INTEG, '<h3 className="settings-subtitle">Apps conectados</h3>', 18), rota('integrations/integrations.routes.ts', "app.get('/apps'", 1), servico('integrations/api-keys.service.ts', 'async listConnectedApps(', 30)],
+      },
+      {
+        id: 'desconectar',
+        label: 'Desconectar app',
+        kind: 'button',
+        what: 'Revoga tudo que o app recebeu: ele perde o acesso na hora e precisa ser autorizado de novo.',
+        api: { method: 'DELETE', path: '/api/integrations/apps/:clientId' },
+        tables: [grava('oauth_refresh_tokens', 'revoga (revoked_at)'), grava('api_keys', 'revoga os tokens de acesso do app')],
+        code: [tela(INTEG, 'const disconnect = useAction', 3), rota('integrations/integrations.routes.ts', "app.delete('/apps/:clientId'", 4), servico('integrations/api-keys.service.ts', 'async revokeConnectedApp(', 5), servico('integrations/api-keys.service.ts', 'export async function revokeOauthGrant(', 20)],
+      },
+      {
+        id: 'chaves',
+        label: 'Chaves de API',
+        kind: 'list',
+        what: 'Chaves criadas aqui, ativas e na validade: nome, prefixo, permissões, validade e último uso. A chave inteira não é guardada.',
+        api: { method: 'GET', path: '/api/integrations/keys' },
+        tables: [leNota('api_keys', "chaves manuais (source = 'manual'); a chave fica só como hash em key_hash")],
+        code: [tela(INTEG, '<h3 className="settings-subtitle">Chaves de API</h3>', 3), tela(INTEG, '{(keys.data ?? []).map((k) => (', 12), rota('integrations/integrations.routes.ts', "app.get('/keys'", 1), servico('integrations/api-keys.service.ts', 'async list(', 14)],
+      },
+      {
+        id: 'gerar',
+        label: 'Gerar chave',
+        kind: 'button',
+        what: 'Cria a chave com nome, validade e permissões (ler sempre; escrever e finanças opcionais) e mostra a chave uma vez só.',
+        api: { method: 'POST', path: '/api/integrations/keys' },
+        tables: [grava('api_keys', 'grava nome, prefixo, hash (key_hash), escopos e validade; a chave em texto nunca vai para o banco')],
+        code: [tela(INTEG, 'const create = useAction(', 14), tela(INTEG, '<span>Nome da chave</span>', 12), rota('integrations/integrations.routes.ts', "app.post('/keys'", 1), servico('integrations/api-keys.service.ts', 'async create(', 20), apoio(KEYS_LIB, 'export function newSecret(', 6)],
+      },
+      { id: 'revogar', label: 'Revogar chave', kind: 'button', what: 'A chave para de funcionar na hora e some da lista.', api: { method: 'DELETE', path: '/api/integrations/keys/:id' }, tables: [grava('api_keys', 'preenche revoked_at')], code: [tela(INTEG, 'const revoke = useAction', 1), rota('integrations/integrations.routes.ts', "app.delete('/keys/:id'", 4), servico('integrations/api-keys.service.ts', 'async revoke(', 12)] },
+      {
+        id: 'uso',
+        label: 'Uso da chave (Authorization: Bearer)',
+        kind: 'text',
+        what: 'Em toda chamada com chave ou token, a API procura o hash em api_keys, confere revogação, validade e o vínculo da conta, e anota o último uso.',
+        tables: [leGrava('api_keys', 'busca por key_hash; atualiza last_used_at'), leNota('auth.users', 'confere se a conta ainda está ligada ao app (allowed_apps)')],
+        code: [tela(INTEG, 'Para o Claude Code, scripts e outros agentes.', 2), apoio(KEYS_LIB, 'export async function authenticateApiKey(', 30)],
+      },
+    ],
+  },
+  {
+    id: 'oauth',
+    title: 'Autorizar app (OAuth do conector)',
+    route: '/oauth/authorize',
+    frame: 'page',
+    summary:
+      'Tela que o Claude abre para pedir acesso. Ao aprovar, a API grava um código de uso único que o app troca por tokens (POST /api/oauth/token). Os tokens ficam em api_keys (acesso) e oauth_refresh_tokens (renovação), sempre como hash. O registro do app e as chamadas ao /api/mcp não têm tela, mas aparecem aqui.',
+    fields: [
+      { id: 'pedido', label: 'Pedido do app', kind: 'title', what: 'Confere o app, o endereço de retorno e as permissões pedidas antes de mostrar a tela.', api: { method: 'GET', path: '/api/integrations/oauth/authorize' }, tables: [leNota('oauth_clients', 'app registrado e endereços de retorno permitidos')], code: [tela(OAUTH_PAGE, 'api<AuthorizeInfo>(`/integrations/oauth/authorize?', 4), rota('integrations/integrations.routes.ts', "app.get('/oauth/authorize'", 1), servico('integrations/oauth.service.ts', 'async authorizeInfo(', 10)] },
+      { id: 'permissoes', label: 'O que o app poderá fazer', kind: 'toggle', what: 'Ler sempre; escrever e finanças são escolhidos aqui e vão junto na aprovação.', tables: [], code: [tela(OAUTH_PAGE, 'O que o app poderá fazer', 12)] },
+      {
+        id: 'aprovar',
+        label: 'Aprovar / Recusar',
+        kind: 'button',
+        what: 'Aprovar grava um código de uso único e volta para o app; recusar só volta, sem gravar nada.',
+        api: { method: 'POST', path: '/api/integrations/oauth/authorize' },
+        tables: [...le('oauth_clients'), grava('oauth_codes', 'só ao aprovar: hash do código, PKCE, escopos e validade curta')],
+        code: [tela(OAUTH_PAGE, 'async function decide(', 12), rota('integrations/integrations.routes.ts', "app.post('/oauth/authorize'", 1), servico('integrations/oauth.service.ts', 'async decide(', 30)],
+      },
+      { id: 'registro', label: 'Registro do app (sem tela)', kind: 'text', what: 'O app se registra sozinho antes de pedir acesso (POST /api/oauth/register, público, com limite por IP).', api: { method: 'POST', path: '/api/oauth/register' }, tables: [grava('oauth_clients', 'nome e endereços de retorno do app')], code: [rota('integrations/integrations.routes.ts', "app.post('/api/oauth/register'", 7), servico('integrations/oauth.service.ts', 'async register(', 30)] },
+      {
+        id: 'token',
+        label: 'Troca por tokens (sem tela)',
+        kind: 'text',
+        what: 'O app troca o código por um token de acesso e um de renovação (POST /api/oauth/token); depois renova pelo mesmo endereço.',
+        api: { method: 'POST', path: '/api/oauth/token' },
+        tables: [leGrava('oauth_codes', 'confere o código e marca used_at'), leGrava('oauth_refresh_tokens', 'grava o token de renovação (hash); ao renovar revoga o antigo e grava outro'), grava('api_keys', "grava o token de acesso como chave source 'oauth' (só o hash)"), ...le('oauth_clients')],
+        code: [rota('integrations/integrations.routes.ts', "app.post('/api/oauth/token'", 9), servico('integrations/oauth.service.ts', 'private async exchangeCode(', 25), servico('integrations/oauth.service.ts', 'private async refresh(', 30), servico('integrations/oauth.service.ts', 'private async issue(', 30)],
+      },
+      { id: 'mcp', label: 'Chamadas do conector (sem tela)', kind: 'text', what: 'O Claude chama as ferramentas por POST /api/mcp com o token; cada ferramenta usa as mesmas tabelas da tela equivalente (agenda, hábitos, finanças), nunca o cofre.', api: { method: 'POST', path: '/api/mcp' }, tables: [leGrava('api_keys', 'valida o token e anota o último uso')], code: [apoio(A('modules/integrations/mcp.ts'), 'export async function mcpRoutes(', 16), apoio(KEYS_LIB, 'export async function authenticateApiKey(', 30)] },
+    ],
+  },
+  {
+    id: 'codigo-por-tela',
+    title: 'Código por tela (esta página)',
+    route: '/docfilescode',
+    frame: 'page',
+    summary: 'Esta página. Só abre para quem tem a permissão docs_codigo em planlifedrb.permissoes (concedida por SQL, ADR 0008).',
+    fields: [
+      { id: 'acesso', label: 'Acesso à página', kind: 'text', what: 'A API recusa (403) quem não tem a permissão docs_codigo; o link só aparece para quem tem.', api: { method: 'GET', path: '/api/devdocs/screens' }, tables: [leNota('permissoes', 'docs_codigo do usuário')], code: [tela(W('pages/DocFilesCode.tsx'), "useApi<DocScreenSummary[]>('/devdocs/screens')", 1), rota('devdocs/devdocs.routes.ts', "requirePermission(ctx, 'docs_codigo')", 4), apoio(A('lib/permissions.ts'), 'export async function userPermissions(', 14)] },
     ],
   },
 ];

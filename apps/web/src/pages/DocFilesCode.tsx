@@ -2,7 +2,7 @@ import { ArrowRight, Code2, Database, FileCode2, Pause, Play, Server, SquareMous
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApi } from '../api/hooks';
-import type { DocCodeRole, DocField, DocFile, DocScreen, DocScreenSummary, DocSnippet, DocTable, DocTableAccess } from '../api/types';
+import type { DocCodeRole, DocField, DocFile, DocScreen, DocScreenSummary, DocSnippet, DocTable, DocTableAccess, DocTableIndexEntry } from '../api/types';
 import { PageHeader } from '../components/PageHeader';
 import { Sheet, Skeleton } from '../components/ui';
 import { fileName, tokenizeLine } from '../lib/code-tokens';
@@ -40,7 +40,8 @@ const schemaOf = (tables: DocTable[]) => tables.find((t) => t.table.startsWith('
 export function DocFilesCodePage() {
   const [params, setParams] = useSearchParams();
   const screens = useApi<DocScreenSummary[]>('/devdocs/screens');
-  const screenId = params.get('tela') ?? screens.data?.[0]?.id ?? null;
+  const byTable = params.get('visao') === 'tabelas';
+  const screenId = byTable ? null : (params.get('tela') ?? screens.data?.[0]?.id ?? null);
   const pick = (id: string) => setParams({ tela: id }, { replace: true });
 
   return (
@@ -56,6 +57,12 @@ export function DocFilesCodePage() {
       ) : (
         <div className="dfc-layout">
           <nav className="dfc-nav card" aria-label="Telas">
+            <button className={`dfc-nav-item dfc-nav-tables${byTable ? ' on' : ''}`} onClick={() => setParams({ visao: 'tabelas' }, { replace: true })} aria-current={byTable ? 'page' : undefined}>
+              <span className="dfc-nav-title">
+                <Database size={14} aria-hidden /> Tabelas do banco
+              </span>
+              <span className="caption secondary">onde cada dado fica e quem lê ou grava</span>
+            </button>
             {!screens.data
               ? [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} h={44} r={12} />)
               : screens.data.map((s, i) => (
@@ -67,7 +74,7 @@ export function DocFilesCodePage() {
                   </button>
                 ))}
           </nav>
-          {screenId && <ScreenView key={screenId} id={screenId} summary={screens.data?.find((s) => s.id === screenId)} />}
+          {byTable ? <TablesView /> : screenId && <ScreenView key={screenId} id={screenId} summary={screens.data?.find((s) => s.id === screenId)} />}
         </div>
       )}
     </main>
@@ -385,6 +392,7 @@ function FieldTables({ tables, always }: { tables: DocTable[]; always: DocTable[
                 {t.note && <b>{t.note}. </b>}
                 {t.what}
               </span>
+              <Columns columns={t.columns} />
             </li>
           ))}
         </ul>
@@ -402,6 +410,88 @@ function FieldTables({ tables, always }: { tables: DocTable[]; always: DocTable[
         </p>
       )}
     </section>
+  );
+}
+
+/** Colunas da tabela, fechadas por padrão para não pesar a lista. */
+function Columns({ columns }: { columns: string[] }) {
+  if (columns.length === 0) return null;
+  return (
+    <details className="dfc-cols">
+      <summary className="caption secondary">Colunas ({columns.length})</summary>
+      <code>{columns.join(', ')}</code>
+    </details>
+  );
+}
+
+/** Visão por tabela: o que cada uma guarda, as colunas e todos os campos que leem ou gravam nela. */
+function TablesView() {
+  const [params, setParams] = useSearchParams();
+  const index = useApi<DocTableIndexEntry[]>('/devdocs/tables');
+  const [q, setQ] = useState(params.get('tabela') ?? '');
+  const term = q.trim().toLowerCase();
+  const list = (index.data ?? []).filter(
+    (t) => !term || t.table.toLowerCase().includes(term) || t.columns.some((c) => c.toLowerCase().includes(term)) || t.what.toLowerCase().includes(term),
+  );
+  const schema = schemaOf((index.data ?? []).map((t) => ({ ...t, access: 'lê' as const })));
+  if (index.isError) {
+    return (
+      <section className="card rt-error" role="alert">
+        <span className="grow">Não deu para carregar as tabelas.</span>
+        <button className="btn sm" onClick={() => void index.refetch()}>
+          Tentar de novo
+        </button>
+      </section>
+    );
+  }
+  return (
+    <div className="dfc-main">
+      <header className="card dfc-head">
+        <div className="grow">
+          <h2 className="title2">Tabelas do banco</h2>
+          <p className="secondary">
+            O que cada tabela guarda, as colunas e cada campo de tela que lê ou grava nela{schema && <> (schema <code>{schema}</code>)</>}. Busque pelo nome da tabela ou de uma coluna.
+          </p>
+          <label className="field dfc-table-search">
+            <span className="caption secondary">Buscar tabela ou coluna</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: api_keys, key_hash, fuso" />
+          </label>
+        </div>
+      </header>
+      {!index.data ? (
+        <Skeleton h={360} r={22} />
+      ) : list.length === 0 ? (
+        <p className="secondary">Nenhuma tabela com “{q}”.</p>
+      ) : (
+        <ul className="dfc-index">
+          {list.map((t, i) => (
+            <li key={t.table} className="card dfc-index-item" style={iv(i)}>
+              <h3 className="headline">
+                <code>{t.table}</code>
+              </h3>
+              <p className="secondary callout">{t.what}</p>
+              <p className="caption secondary">
+                Colunas: <code>{t.columns.join(', ')}</code>
+              </p>
+              {t.always && <p className="caption secondary">Usada em toda chamada logada à API.</p>}
+              {t.usedBy.length > 0 && (
+                <ul className="dfc-table-list" aria-label={`Onde ${tableName(t.table)} é usada`}>
+                  {t.usedBy.map((u) => (
+                    <li key={`${u.screenId}.${u.fieldId}`}>
+                      <button className="btn plain sm" onClick={() => setParams({ tela: u.screenId, campo: u.fieldId }, { replace: true })}>
+                        {u.screenTitle} › {u.fieldLabel}
+                      </button>
+                      <span className={`dfc-access ${ACCESS[u.access].cls}`}>{ACCESS[u.access].label}</span>
+                      {u.note && <span className="caption secondary grow">{u.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

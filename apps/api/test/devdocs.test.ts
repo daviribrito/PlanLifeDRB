@@ -53,6 +53,45 @@ describe('devdocs: manifesto acompanha o código', () => {
     for (const t of used) expect(Object.keys(TABLES), t.table).toContain(t.table);
   });
 
+  it('as colunas de cada tabela batem com as migrations, e toda tabela do app aparece em algum campo', () => {
+    const dir = resolve(PROJECT_ROOT, 'supabase/migrations');
+    const sql = readdirSync(dir)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => readFileSync(resolve(dir, f), 'utf8').replace(/--[^\n]*/g, ''))
+      .join('\n');
+    const cols = new Map<string, string[]>();
+    for (const m of sql.matchAll(/create table (?:if not exists )?planlifedrb\.(\w+)\s*\(([\s\S]*?)\n\);/gi)) {
+      let depth = 0;
+      let cur = '';
+      const parts: string[] = [];
+      for (const ch of m[2]!) {
+        if (ch === '(') depth++;
+        if (ch === ')') depth--;
+        if (ch === ',' && depth === 0) {
+          parts.push(cur);
+          cur = '';
+        } else cur += ch;
+      }
+      parts.push(cur);
+      const names = parts
+        .map((p) => p.trim().split(/\s+/)[0]!)
+        .filter((w) => w && !/^(constraint|primary|foreign|unique|check|exclude)$/i.test(w));
+      cols.set(m[1]!, names);
+    }
+    for (const m of sql.matchAll(/alter table (?:if exists )?(?:only )?planlifedrb\.(\w+)([\s\S]*?);/gi)) {
+      for (const a of m[2]!.matchAll(/add column (?:if not exists )?(\w+)/gi)) cols.get(m[1]!)?.push(a[1]!);
+    }
+    const wrong = Object.entries(TABLES)
+      .filter(([name, t]) => t.schema === 'app' && [...(cols.get(name) ?? [])].sort().join() !== [...t.columns].sort().join())
+      .map(([name]) => name);
+    expect(wrong).toEqual([]);
+    // Tabela do app que nenhuma tela usa precisa estar aqui, com o motivo
+    const semTela: Record<string, string> = { idempotency_keys: 'helper de idempotência (ADR 0004) sem rota que o use hoje' };
+    const used = new Set([...ALWAYS_TABLES, ...SCREENS.flatMap((s) => s.fields.flatMap((f) => f.tables ?? []))].map((t) => t.table as string));
+    const missing = [...cols.keys()].filter((t) => !used.has(t) && !(t in semTela));
+    expect(missing).toEqual([]);
+  });
+
   it('todo campo que chama a API diz quais tabelas usa (vazio = nenhuma), sem repetir tabela', () => {
     const problems: string[] = [];
     for (const s of SCREENS) {
@@ -157,6 +196,19 @@ describe('devdocs: conteúdo', () => {
     expect(s.fields.find((f: { id: string }) => f.id === 'perguntas').tables).toBeUndefined();
     const habitos = (await t.req({ method: 'GET', url: '/api/devdocs/screens/habitos' })).json();
     expect(habitos.fields.find((f: { id: string }) => f.id === 'adicionar').tables).toEqual([]);
+  });
+
+  it('índice por tabela: colunas e os campos que leem ou gravam (ex.: api_keys nas Chaves de API)', async () => {
+    t = await createTestApp();
+    await grant(t, t.userId);
+    const r = await t.req({ method: 'GET', url: '/api/devdocs/tables' });
+    expect(r.statusCode).toBe(200);
+    const keys = r.json().find((x: { table: string }) => x.table === 'planlifedrb.api_keys');
+    expect(keys.columns).toContain('key_hash');
+    expect(keys.usedBy).toContainEqual(expect.objectContaining({ screenId: 'integracoes', fieldId: 'gerar', access: 'grava' }));
+    expect(r.json().find((x: { table: string }) => x.table === 'planlifedrb.rate_limits').always).toBe(true);
+    const other = await t.createOtherUser({ email: 'outra@example.com', name: 'Outra' });
+    expect((await t.req({ method: 'GET', url: '/api/devdocs/tables', token: other.token })).statusCode).toBe(403);
   });
 
   it('nomes das tabelas saem com o schema do ambiente (dev = planlifedrb_dev); auth.users fica igual', async () => {

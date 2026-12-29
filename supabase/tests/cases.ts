@@ -23,7 +23,7 @@ export const CASOS: Caso[] = [
     grupo: 'Estrutura e permissões',
     titulo: 'Migrações aplicam do zero sem erro',
     passos: ['Subir Postgres limpo', 'Aplicar emulação do Supabase (papéis, auth.users, auth.uid/jwt)', 'Aplicar todas as migrações de supabase/migrations em ordem'],
-    esperado: 'Todas aplicadas; schemas ecossistema e planlifedrb criados com 28 tabelas no planlifedrb',
+    esperado: 'Todas aplicadas; schemas ecossistema e planlifedrb criados com 29 tabelas no planlifedrb',
     confianca: 'sql',
   },
   {
@@ -292,9 +292,9 @@ export const CASOS: Caso[] = [
   {
     id: 'DB-33',
     grupo: 'Estrutura (PL-016)',
-    titulo: 'Após PL-016 e ADRs 0008/0009/0010/0011: 28 tabelas em planlifedrb, todas com rowsecurity',
+    titulo: 'Após PL-016, ADRs 0008/0009/0010/0011 e o Caderno Preto: 29 tabelas em planlifedrb, todas com rowsecurity',
     passos: ['Aplicar todas as migrações', 'Contar tabelas em planlifedrb e verificar rowsecurity'],
-    esperado: '28 tabelas; bool_and(rowsecurity) = true',
+    esperado: '29 tabelas; bool_and(rowsecurity) = true',
     confianca: 'sql',
   },
   // ---------------------------------------------------------------- authService

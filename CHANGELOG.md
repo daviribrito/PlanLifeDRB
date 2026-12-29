@@ -16,6 +16,11 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Caderno Preto** (aguardando QA; MINOR, tabela nova `notebook_notes` e rotas `/api/notebook/*`). Página `/caderno`
+  com o caderno pessoal para o que se quer conversar, anotar ou idealizar: lista de páginas (fixadas primeiro, busca no
+  título e no texto, filtro por tipo e Arquivo), papel preto para escrever com salvamento automático, modo foco em tela
+  cheia (Esc sai) e exclusão com confirmação. Migration `20261229000001_caderno_preto.sql` (com RLS) e a versão para o
+  schema de homologação. Tela nova no Código por tela.
 - **Código por tela: mapa completo de onde cada dado fica** (aguardando QA; MINOR, rota nova `GET /api/devdocs/tables`
   e campo `columns` nas tabelas). Telas novas no mapa: **Integrações** (chaves de API e apps conectados, em `api_keys`
   com a chave só como hash), **Autorizar app** (OAuth do conector, com registro, troca de tokens e `/api/mcp`) e a própria

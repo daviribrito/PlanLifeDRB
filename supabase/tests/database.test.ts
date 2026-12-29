@@ -22,7 +22,7 @@ describe('Estrutura e permissões', () => {
     const schemas = await db.query<{ n: string }>(`select nspname as n from pg_namespace where nspname in ('ecossistema','planlifedrb') order by 1`);
     expect(schemas.rows.map((r) => r.n)).toEqual(['ecossistema', 'planlifedrb']);
     const t = await db.query<{ c: number }>(`select count(*)::int as c from pg_tables where schemaname = 'planlifedrb'`);
-    expect(t.rows[0]!.c).toBe(28);
+    expect(t.rows[0]!.c).toBe(29);
   });
 
   it(nome('DB-02'), async () => {

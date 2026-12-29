@@ -114,6 +114,21 @@
   --on-ink-2: rgba(255, 255, 255, 0.64);
   --ink-hover: rgba(255, 255, 255, 0.12);
   --ink-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  /* Caderno Preto: o papel é sempre escuro (é um caderno preto), nos dois temas e nas 4 paletas.
+     Texto #ecebe6 sobre #121214 = 15.7:1; secundário 62% = 6.6:1; dica 50% = 4.6:1; tons dos tipos ≥ 9.8:1. */
+  --nb-paper: #121214;
+  --nb-paper-2: rgba(255, 255, 255, 0.06);
+  --nb-paper-3: rgba(255, 255, 255, 0.1);
+  --nb-text: #ecebe6;
+  --nb-text-2: rgba(236, 235, 230, 0.62);
+  --nb-hint: rgba(236, 235, 230, 0.5);
+  --nb-dot: rgba(255, 255, 255, 0.045);
+  --nb-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --nb-shadow: 0 2px 6px rgba(10, 10, 14, 0.18), 0 40px 80px -40px rgba(10, 10, 14, 0.55);
+  --nb-k-conversar: #8fc1ff;
+  --nb-k-anotar: #ecebe6;
+  --nb-k-ideia: #f5c451;
+  --nb-focus-bg: #0c0c0e;
   --tab-pill: #141418;
   --on-tab-pill: #ffffff;
 
@@ -226,6 +241,12 @@
   --on-ink-2: rgba(255, 255, 255, 0.62);
   --ink-hover: rgba(255, 255, 255, 0.1);
   --ink-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --nb-paper: #151518;
+  --nb-paper-2: rgba(255, 255, 255, 0.07);
+  --nb-paper-3: rgba(255, 255, 255, 0.11);
+  --nb-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  --nb-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.9);
+  --nb-focus-bg: #09090b;
   --tab-pill: #f2f2f4;
   --on-tab-pill: #121216;
 

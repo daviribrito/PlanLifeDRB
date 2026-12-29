@@ -27,6 +27,10 @@ export class FakeSupabase {
   calls: string[] = [];
   /** Simula falha de rede em qualquer chamada (cenário de erro inesperado) */
   failNetwork = false;
+  /** Simula o GoTrue recusando encerrar as outras sessões */
+  failSignOutOthers = false;
+  /** Simula "Secure password change" pedindo reautenticação por código */
+  requireReauth = false;
 
   constructor(
     private readonly db: PGlite,
@@ -93,10 +97,34 @@ export class FakeSupabase {
       return { data: { user: this.session.user, session: this.session }, error: null };
     },
 
-    signOut: async (_opts?: { scope?: string }) => {
+    signOut: async (opts?: { scope?: string }) => {
+      // "others" encerra as outras sessões e mantém esta, como no GoTrue
+      if (opts?.scope === 'others') {
+        this.calls.push('signOut:others');
+        this.guard();
+        if (this.failSignOutOthers) return { error: authError('Internal Server Error', 'unexpected_failure', 500) };
+        return { error: null };
+      }
       this.calls.push('signOut');
       this.session = null;
       return { error: null };
+    },
+
+    updateUser: async ({ password }: { password?: string }) => {
+      this.calls.push('updateUser');
+      this.guard();
+      if (!this.session) return { data: { user: null }, error: authError('Auth session missing!', 'session_not_found', 400) };
+      if (this.requireReauth) return { data: { user: null }, error: authError('Password update requires reauthentication', 'reauthentication_needed', 400) };
+      if (password !== undefined) {
+        if (password.length < 6) return { data: { user: null }, error: authError('Password should be at least 6 characters.', 'weak_password', 422) };
+        const id = this.session.user.id;
+        const r = await this.db.query<{ encrypted_password: string }>('select encrypted_password from auth.users where id = $1', [id]);
+        if (r.rows[0]?.encrypted_password === sha(password)) {
+          return { data: { user: null }, error: authError('New password should be different from the old password.', 'same_password', 422) };
+        }
+        await this.db.query('update auth.users set encrypted_password = $2 where id = $1', [id, sha(password)]);
+      }
+      return { data: { user: this.session.user }, error: null };
     },
 
     refreshSession: async () => {

@@ -167,6 +167,10 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Ajustes: Trocar senha voltava erro** (BUG-001 do QA; aguardando QA; PATCH, só front). O botão chamava
+  `POST /api/auth/password`, que saiu da API quando o login passou para o Supabase Auth. Agora a troca é feita direto no
+  Supabase: confere a senha atual, grava a nova e desconecta os outros aparelhos. Senha atual errada, nova igual à atual,
+  nova fraca e sessão expirada viram mensagens claras. Código por tela atualizado.
 - **Assistente: prazo único quando a primeira IA falha** (aguardando QA; PATCH). A reserva começava o relógio do zero:
   se a primeira IA demorava e falhava, a soma passava dos 60 s da Vercel e aparecia um erro genérico. Agora o pedido
   inteiro tem 30 s para começar chamadas; sem tempo para a reserva, a mensagem diz o erro da primeira IA e pede para tentar de novo.

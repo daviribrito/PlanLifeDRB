@@ -493,8 +493,9 @@ conversas anteriores.
   cores de alerta e de cada área (como o laranja do Cofre) continuam as mesmas.
   Em **Menu**, escolha **Lateral** (o dock à esquerda) ou **Superior** (abas no topo) para o computador; no celular a
   barra do rodapé não muda.
-- **Conta**: trocar a senha de login e **Sair**. Depois de 5 erros na senha atual em 15 minutos, a troca e o login
-  ficam bloqueados por alguns minutos.
+- **Conta**: trocar a senha de login e **Sair**. Para trocar, digite a senha atual e a nova (mínimo de 8 caracteres e
+  diferente da atual). Os outros aparelhos onde você estava logado são desconectados; este continua. Depois de muitas
+  tentativas erradas, a troca e o login ficam bloqueados por alguns minutos.
 <!-- flag: assistente_ia -->
 - **Assistente de IA**: as IAs conectadas (modelo e chave de cada uma), qual IA responde cada tipo de pedido e a
   criatividade.

@@ -155,3 +155,55 @@ describe('authService — robustez', () => {
     expect(fake.session).toBeNull();
   });
 });
+
+describe('authService — troca de senha', () => {
+  const NOVA = 'nova-senha-456';
+
+  async function logado(prefixo: string) {
+    const mail = email(prefixo);
+    await insertAuthUser(db, { email: mail, password: PASS, meta: planlifeMeta() });
+    const { fake, svc } = setup();
+    expect((await svc.loginPlanLife(mail, PASS)).code).toBe('LOGIN_OK');
+    fake.calls = [];
+    return { fake, svc, mail };
+  }
+
+  it(nome('AUTH-13'), async () => {
+    const { fake, svc, mail } = await logado('troca');
+    const r = await svc.trocarSenhaPlanLife(PASS, NOVA);
+    expect(r).toMatchObject({ ok: true, code: 'PASSWORD_CHANGED', message: MESSAGES.PASSWORD_CHANGED });
+    expect(fake.calls).toEqual(['signInWithPassword', 'updateUser', 'signOut:others']);
+    expect(fake.session).not.toBeNull(); // este aparelho continua logado
+    expect((await svc.loginPlanLife(mail, PASS)).code).toBe('INVALID_CREDENTIALS');
+    expect((await svc.loginPlanLife(mail, NOVA)).code).toBe('LOGIN_OK');
+  });
+
+  it(nome('AUTH-14'), async () => {
+    const { fake, svc, mail } = await logado('troca-erro');
+    expect(await svc.trocarSenhaPlanLife('errada-123', NOVA)).toMatchObject({ ok: false, code: 'WRONG_CURRENT_PASSWORD' });
+    expect(await svc.trocarSenhaPlanLife(PASS, PASS)).toMatchObject({ ok: false, code: 'SAME_PASSWORD' });
+    expect(await svc.trocarSenhaPlanLife(PASS, 'curta1')).toMatchObject({ ok: false, code: 'WEAK_PASSWORD' });
+    expect(await svc.trocarSenhaPlanLife('', NOVA)).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
+    expect(fake.calls).not.toContain('updateUser');
+    await svc.logoutPlanLife();
+    expect(await svc.trocarSenhaPlanLife(PASS, NOVA)).toMatchObject({ ok: false, code: 'SESSION_MISSING' });
+    // nada mudou: a senha antiga continua valendo
+    expect((await svc.loginPlanLife(mail, PASS)).code).toBe('LOGIN_OK');
+  });
+
+  it(nome('AUTH-15'), async () => {
+    const a = await logado('troca-reauth');
+    a.fake.requireReauth = true;
+    expect(await a.svc.trocarSenhaPlanLife(PASS, NOVA)).toMatchObject({ ok: false, code: 'ERROR' });
+    expect((await a.svc.loginPlanLife(a.mail, PASS)).code).toBe('LOGIN_OK');
+
+    const b = await logado('troca-outros');
+    b.fake.failSignOutOthers = true;
+    const r = await b.svc.trocarSenhaPlanLife(PASS, NOVA);
+    expect(r).toMatchObject({ ok: true, code: 'PASSWORD_CHANGED', message: 'Senha alterada.' });
+
+    const c = await logado('troca-rede');
+    c.fake.failNetwork = true;
+    expect(await c.svc.trocarSenhaPlanLife(PASS, NOVA)).toMatchObject({ ok: false, code: 'ERROR' });
+  });
+});

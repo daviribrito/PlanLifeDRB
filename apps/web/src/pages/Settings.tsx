@@ -13,6 +13,8 @@ import { RegenerateCodesSheet } from '../components/vault/RegenerateCodesSheet';
 import { ResetVaultSheet } from '../components/vault/ResetVaultSheet';
 import type { VaultNavState } from '../components/vault/vault-state';
 import { canViewCodeDocs } from '../lib/docs-access';
+import { sair } from '../lib/logout';
+import { logoutPlanLife } from '../services/supabaseClient';
 import { NAV_LAYOUTS, useNavLayout } from '../lib/nav-layout';
 import { PALETTES, usePalette, useTheme } from '../lib/theme';
 import { FRONT_INFO, useFlag } from '../lib/useAppInfo';
@@ -200,10 +202,7 @@ function AccountSection() {
           <button
             type="button"
             className="btn destructive"
-            onClick={async () => {
-              await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-              auth.set(null);
-            }}
+            onClick={() => sair({ signOut: logoutPlanLife, clearToken: () => auth.set(null) })}
           >
             <LogOut size={16} /> Sair
           </button>

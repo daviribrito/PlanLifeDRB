@@ -239,6 +239,10 @@ Próximo corte previsto: **0.2.0**.
 - Sessão de login expirada durante o uso do Cofre agora leva à tela de login. Para isso, credencial errada em
   `POST /api/vault/setup/confirm` e `POST /api/vault/master` responde 401 `VAULT_INVALID_CREDENTIALS` (antes
   `UNAUTHORIZED`).
+- **Ajustes: Sair não encerrava a sessão** (BUG-002 do QA; aguardando QA; PATCH, só front). O botão chamava
+  `POST /api/auth/logout`, que não existe mais, e só apagava o token em memória: a sessão do Supabase ficava salva no
+  navegador e voltava ao recarregar a página. Agora Sair encerra a sessão do Supabase neste aparelho antes de voltar à
+  tela de login, mesmo sem rede. Código por tela atualizado.
 
 ### Segurança
 - **Limite de requisições na API** (ADR 0009; aguardando QA; MINOR, tabela nova `rate_limits`). Por minuto: 300 por

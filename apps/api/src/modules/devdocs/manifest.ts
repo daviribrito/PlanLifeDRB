@@ -184,6 +184,11 @@ export const TABLES = {
     what: 'Códigos de autorização de uso único (só o hash), com PKCE, escopos, validade curta e quando foram usados.',
     columns: ['code_hash', 'client_id', 'user_id', 'redirect_uri', 'code_challenge', 'scopes', 'expires_at', 'used_at', 'created_at'],
   },
+  notebook_notes: {
+    schema: 'app',
+    what: 'Páginas do Caderno Preto: título, texto, tipo (conversar, anotar ou ideia), fixada e arquivada.',
+    columns: ['id', 'user_id', 'title', 'body', 'kind', 'pinned', 'archived', 'created_at', 'updated_at'],
+  },
   oauth_refresh_tokens: {
     schema: 'app',
     what: 'Tokens de renovação do OAuth (só o hash) por usuário e app, com validade e revogação.',
@@ -248,6 +253,8 @@ const HABITS = W('pages/Habits.tsx');
 const FINANCE = W('pages/Finance.tsx');
 const VAULT = W('pages/Vault.tsx');
 const NOTIF = W('pages/Notifications.tsx');
+const NOTEBOOK = W('pages/Notebook.tsx');
+const NB_LIB = W('lib/notebook.ts');
 const SETTINGS = W('pages/Settings.tsx');
 const AI = W('components/AiAssistant.tsx');
 const QUIZ = W('components/StudyQuizSheet.tsx');
@@ -605,6 +612,29 @@ export const SCREENS: DocScreen[] = [
       { id: 'lista', label: 'Lista de avisos', kind: 'list', what: 'Últimos 100 avisos, atualizados a cada 30 s.', api: { method: 'GET', path: '/api/notifications' }, tables: le('notifications'), code: [tela(NOTIF, "'/notifications?limit=100'", 10), rota('notifications/notifications.routes.ts', "app.get('/'", 4), servico('notifications/notifications.service.ts', 'async list(')] },
       { id: 'excluir', label: 'Excluir aviso', kind: 'button', what: 'Remove um aviso.', api: { method: 'DELETE', path: '/api/notifications/:id' }, tables: [grava('notifications', 'apaga o aviso')], code: [tela(NOTIF, '`/notifications/${id}`', 2), rota('notifications/notifications.routes.ts', "app.delete('/:id'", 4), servico('notifications/notifications.service.ts', 'async delete(')] },
       { id: 'lido', label: 'Marcar como lido / não lido', kind: 'toggle', what: 'Liga e desliga o lido de um aviso; o contador do menu acompanha.', api: { method: 'POST', path: '/api/notifications/:id/read' }, tables: [grava('notifications', 'preenche ou limpa read_at')], code: [tela(NOTIF, 'const markRead = useAction', 1), rota('notifications/notifications.routes.ts', "app.post('/:id/read'", 2), servico('notifications/notifications.service.ts', 'async markRead(', 12)] },
+    ],
+  },
+  {
+    id: 'caderno',
+    title: 'Caderno Preto',
+    route: '/caderno',
+    frame: 'page',
+    summary: 'Caderno pessoal para o que você quer conversar, anotar ou idealizar: lista de páginas, papel preto para escrever, salvamento automático e modo foco em tela cheia.',
+    fields: [
+      { id: 'resumo', label: 'Subtítulo (contagem)', kind: 'text', what: 'Quantas páginas há fora do arquivo, quantas são para conversar e quantas são ideias.', api: { method: 'GET', path: '/api/notebook/counts' }, tables: le('notebook_notes'), code: [tela(NOTEBOOK, 'const sub = !c', 6), rota('notebook/notebook.routes.ts', "app.get('/counts'", 1), servico('notebook/notebook.service.ts', 'async counts(', 18)] },
+      { id: 'nova', label: 'Nova página', kind: 'button', what: 'Cria uma página em branco (do tipo do filtro escolhido) e abre com o cursor no título.', api: { method: 'POST', path: '/api/notebook/notes' }, tables: [grava('notebook_notes', 'cria a página')], code: [tela(NOTEBOOK, 'const createNote = async', 14), rota('notebook/notebook.routes.ts', "app.post('/notes'", 1), servico('notebook/notebook.service.ts', 'async create(', 12)] },
+      { id: 'busca', label: 'Buscar no caderno', kind: 'input', what: 'Procura a palavra no título e no texto (espera uma pausa curta na digitação).', api: { method: 'GET', path: '/api/notebook/notes?q=' }, tables: le('notebook_notes'), code: [tela(NOTEBOOK, 'placeholder="Buscar no caderno"', 1), tela(NOTEBOOK, 'const qsText = qs.toString()', 2), servico('notebook/notebook.service.ts', 'async list(', 18)] },
+      { id: 'filtro', label: 'Todas / Conversar / Anotações / Ideias', kind: 'select', what: 'Mostra só um tipo de página.', api: { method: 'GET', path: '/api/notebook/notes?kind=' }, tables: le('notebook_notes'), code: [tela(NOTEBOOK, 'label="Tipo de página"', 1), servico('notebook/notebook.service.ts', 'async list(', 18)] },
+      { id: 'lista', label: 'Lista de páginas', kind: 'list', what: 'Fixadas primeiro, depois as editadas por último; título (ou a primeira linha), trecho e quando foi editada. Tocar abre a página.', api: { method: 'GET', path: '/api/notebook/notes' }, tables: le('notebook_notes'), code: [tela(NOTEBOOK, '<ul className="nb-list">', 28), rota('notebook/notebook.routes.ts', "app.get('/notes'", 1), servico('notebook/notebook.service.ts', 'async list(', 18), apoio(NB_LIB, 'export function noteTitle(', 8)] },
+      { id: 'arquivo', label: 'Arquivo', kind: 'button', what: 'Alterna entre as páginas e as arquivadas.', api: { method: 'GET', path: '/api/notebook/notes?archived=true' }, tables: le('notebook_notes'), code: [tela(NOTEBOOK, 'className="btn ghost sm nb-arch-toggle"', 12)] },
+      { id: 'abrir', label: 'Página aberta', kind: 'card', what: 'Lê a página escolhida (o id fica no endereço, ?p=).', api: { method: 'GET', path: '/api/notebook/notes/:id' }, tables: le('notebook_notes'), code: [tela(NOTEBOOK, 'const open = useApi<NotebookNote>', 1), rota('notebook/notebook.routes.ts', "app.get('/notes/:id'", 1), servico('notebook/notebook.service.ts', 'async get(', 8)] },
+      { id: 'tipo', label: 'Conversar / Anotação / Ideia', kind: 'select', what: 'Muda o tipo da página; salva na hora.', api: { method: 'PATCH', path: '/api/notebook/notes/:id' }, tables: [leGrava('notebook_notes', 'kind')], code: [tela(NOTEBOOK, 'role="group" aria-label="Tipo da página"', 10), servico('notebook/notebook.service.ts', 'async update(', 28)] },
+      { id: 'titulo', label: 'Título', kind: 'input', what: 'Até 200 caracteres; Enter leva ao texto.', api: { method: 'PATCH', path: '/api/notebook/notes/:id' }, tables: [leGrava('notebook_notes', 'title')], code: [tela(NOTEBOOK, 'className="nb-title"', 14), servico('notebook/notebook.service.ts', 'async update(', 28)] },
+      { id: 'texto', label: 'Texto', kind: 'textarea', what: 'Área de escrita que cresce com o conteúdo. Salva sozinha 0,7 s depois de parar de digitar e ao sair da página; se falhar, tenta de novo em 4 s.', api: { method: 'PATCH', path: '/api/notebook/notes/:id' }, tables: [leGrava('notebook_notes', 'body e updated_at')], code: [tela(NOTEBOOK, 'className="nb-body"', 10), tela(NOTEBOOK, 'const flush = useCallback', 24), rota('notebook/notebook.routes.ts', "app.patch('/notes/:id'", 1), servico('notebook/notebook.service.ts', 'async update(', 28)] },
+      { id: 'fixar', label: 'Fixar no topo', kind: 'toggle', what: 'Fixa ou desafixa a página no topo da lista.', api: { method: 'PATCH', path: '/api/notebook/notes/:id' }, tables: [leGrava('notebook_notes', 'pinned')], code: [tela(NOTEBOOK, 'onClick={() => change({ pinned: !draft.pinned }, true)}', 3)] },
+      { id: 'arquivar', label: 'Arquivar / Tirar do arquivo', kind: 'button', what: 'Tira a página da lista sem apagar; no Arquivo, devolve ao caderno.', api: { method: 'PATCH', path: '/api/notebook/notes/:id' }, tables: [leGrava('notebook_notes', 'archived')], code: [tela(NOTEBOOK, 'const archive = async', 4)] },
+      { id: 'foco', label: 'Modo foco', kind: 'button', what: 'Abre a página em tela cheia, sem menu nem distrações, com o texto maior; Esc volta.', code: [tela(NOTEBOOK, 'const toggleFocus = ', 4), tela(NOTEBOOK, "{focus ? createPortal(<div className=\"nb-focus-scrim\">", 1)] },
+      { id: 'excluir', label: 'Excluir página', kind: 'button', what: 'Pede confirmação numa folha (foco em Cancelar) e apaga a página de vez.', api: { method: 'DELETE', path: '/api/notebook/notes/:id' }, tables: [grava('notebook_notes', 'apaga a página')], code: [tela(NOTEBOOK, 'const remove = async', 16), rota('notebook/notebook.routes.ts', "app.delete('/notes/:id'", 4), servico('notebook/notebook.service.ts', 'async delete(', 7)] },
     ],
   },
   {

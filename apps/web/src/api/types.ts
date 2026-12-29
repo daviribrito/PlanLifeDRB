@@ -484,3 +484,22 @@ export interface DocFile {
   lineCount: number;
   code: string;
 }
+/** Caderno Preto: uma página do caderno pessoal. */
+export type NoteKind = 'conversar' | 'anotar' | 'ideia';
+export interface NotebookNote {
+  id: string;
+  title: string;
+  body: string;
+  kind: NoteKind;
+  pinned: boolean;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface NotebookCounts {
+  total: number;
+  conversar: number;
+  anotar: number;
+  ideia: number;
+  archived: number;
+}

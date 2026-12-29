@@ -19,6 +19,7 @@ import { financeRoutes } from './modules/finance/finance.routes.js';
 import { habitsRoutes } from './modules/habits/habits.routes.js';
 import { integrationsRoutes, oauthPublicRoutes, publicOrigin } from './modules/integrations/integrations.routes.js';
 import { mcpRoutes } from './modules/integrations/mcp.js';
+import { notebookRoutes } from './modules/notebook/notebook.routes.js';
 import { notificationsRoutes } from './modules/notifications/notifications.routes.js';
 import { routineRoutes } from './modules/routine/routine.routes.js';
 import { type Release, versionRoutes } from './modules/system/release.js';
@@ -180,6 +181,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
       await scope.register(financeRoutes, { prefix: '/finance', services });
       await scope.register(vaultRoutes, { prefix: '/vault', services });
       await scope.register(notificationsRoutes, { prefix: '/notifications', services });
+      await scope.register(notebookRoutes, { prefix: '/notebook', services });
       await scope.register(aiRoutes, { prefix: '/ai', services, release });
       await scope.register(versionRoutes, { release });
       await scope.register(devdocsRoutes, { prefix: '/devdocs', ctx, devdocs: new DevDocsService(PROJECT_ROOT, ctx.config.dbSchema) });

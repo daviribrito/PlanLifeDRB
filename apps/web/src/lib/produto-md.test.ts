@@ -216,6 +216,7 @@ describe('estrutura, âncoras e índice', () => {
       'financas',
       'cofre',
       'avisos',
+      'caderno',
       'assistente-de-ia',
       'ajustes',
       'faq',

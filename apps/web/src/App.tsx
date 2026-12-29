@@ -19,6 +19,7 @@ import { SettingsPage } from './pages/Settings';
 // Páginas abertas sob demanda: saem do bundle inicial (o Cofre leva junto o `qrcode`).
 const FinancePage = lazy(() => import('./pages/Finance').then((m) => ({ default: m.FinancePage })));
 const HabitsPage = lazy(() => import('./pages/Habits').then((m) => ({ default: m.HabitsPage })));
+const NotebookPage = lazy(() => import('./pages/Notebook').then((m) => ({ default: m.NotebookPage })));
 const NotificationsPage = lazy(() => import('./pages/Notifications').then((m) => ({ default: m.NotificationsPage })));
 const VaultPage = lazy(() => import('./pages/Vault').then((m) => ({ default: m.VaultPage })));
 // Tela de autorização do conector (ADR 0010): só quem conecta um app abre.
@@ -148,6 +149,14 @@ function AuthedApp() {
           element={
             <LazyRoute title="Cofre">
               <VaultPage />
+            </LazyRoute>
+          }
+        />
+        <Route
+          path="/caderno"
+          element={
+            <LazyRoute title="Caderno Preto">
+              <NotebookPage />
             </LazyRoute>
           }
         />

@@ -6,6 +6,7 @@ import { FinanceService } from './modules/finance/finance.service.js';
 import { HabitsService } from './modules/habits/habits.service.js';
 import { ApiKeysService } from './modules/integrations/api-keys.service.js';
 import { OAuthService } from './modules/integrations/oauth.service.js';
+import { NotebookService } from './modules/notebook/notebook.service.js';
 import { NotificationsService } from './modules/notifications/notifications.service.js';
 import { RoutineService } from './modules/routine/routine.service.js';
 import { LoginRateLimiter, type LoginPasswordVerifier, SupabaseLoginPasswordVerifier } from './modules/vault/login-password-verifier.js';
@@ -20,6 +21,7 @@ export interface Services {
   finance: FinanceService;
   vault: VaultService;
   notifications: NotificationsService;
+  notebook: NotebookService;
   dashboard: DashboardService;
   ai: AiService;
   apiKeys: ApiKeysService;
@@ -43,9 +45,10 @@ export function createServices(ctx: AppContext, overrides: { loginPasswordVerifi
   });
   const notifications = new NotificationsService(ctx, { routine, habits, finance, vault });
   const dashboard = new DashboardService(ctx, { routine, habits, finance, vault, notifications });
+  const notebook = new NotebookService(ctx);
   const apiKeys = new ApiKeysService(ctx);
   const oauth = new OAuthService(ctx);
-  const services = { ctx, auth, routine, habits, finance, vault, notifications, dashboard, apiKeys, oauth } as Services;
+  const services = { ctx, auth, routine, habits, finance, vault, notifications, notebook, dashboard, apiKeys, oauth } as Services;
   // A IA usa todos os serviços como ferramentas (referência tardia evita ciclo na construção)
   services.ai = new AiService(ctx, () => services);
   return services;

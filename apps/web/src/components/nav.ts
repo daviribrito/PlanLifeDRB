@@ -1,4 +1,4 @@
-import { Bell, BookOpen, CalendarDays, House, Info, LockKeyhole, Settings, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, House, Info, LockKeyhole, Notebook, Settings, Wallet, type LucideIcon } from 'lucide-react';
 import { matchPath } from 'react-router-dom';
 import { HabitsIcon } from './icons';
 
@@ -16,6 +16,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { to: '/habitos', label: 'Hábitos', icon: HabitsIcon },
   { to: '/financas', label: 'Finanças', icon: Wallet },
   { to: '/cofre', label: 'Cofre', icon: LockKeyhole },
+  { to: '/caderno', label: 'Caderno', icon: Notebook },
 ];
 
 export const NOTIFICATIONS_NAV: NavItem = { to: '/notificacoes', label: 'Avisos', icon: Bell };

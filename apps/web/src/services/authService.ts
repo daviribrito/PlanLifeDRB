@@ -40,6 +40,10 @@ export const MESSAGES = {
   INVALID_INPUT: 'Preencha nome, e-mail e senha corretamente.',
   WEAK_PASSWORD: 'Senha fraca. Use ao menos 8 caracteres, misturando letras e números.',
   RATE_LIMITED: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
+  PASSWORD_CHANGED: 'Senha alterada. Os outros aparelhos foram desconectados.',
+  WRONG_CURRENT_PASSWORD: 'A senha atual não confere.',
+  SAME_PASSWORD: 'A nova senha precisa ser diferente da atual.',
+  SESSION_MISSING: 'Sua sessão expirou. Entre de novo para trocar a senha.',
   ERROR: 'Não foi possível concluir agora. Tente novamente em instantes.',
 } as const;
 
@@ -66,7 +70,7 @@ export interface SignupInput {
 const BANNER_CODES: AuthCode[] = ['MODULE_NOT_ACTIVATED', 'ECOSYSTEM_PASSWORD_MISMATCH', 'ALREADY_ACTIVE', 'ECOSYSTEM_LINKED'];
 
 function result(code: AuthCode, extra: Partial<AuthResult> = {}): AuthResult {
-  const ok = code === 'LOGIN_OK' || code === 'SIGNUP_OK' || code === 'ECOSYSTEM_LINKED' || code === 'SIGNUP_PENDING_CONFIRMATION';
+  const ok = code === 'LOGIN_OK' || code === 'SIGNUP_OK' || code === 'ECOSYSTEM_LINKED' || code === 'SIGNUP_PENDING_CONFIRMATION' || code === 'PASSWORD_CHANGED';
   return { ok, code, message: MESSAGES[code], showEcosystemBanner: BANNER_CODES.includes(code), ...extra };
 }
 
@@ -74,6 +78,9 @@ const allowedApps = (user: User | null | undefined): string[] => {
   const apps = (user?.app_metadata as { allowed_apps?: unknown } | undefined)?.allowed_apps;
   return Array.isArray(apps) ? apps.filter((a): a is string => typeof a === 'string') : [];
 };
+
+/** Mensagem quando a senha mudou, mas o Supabase não confirmou a saída dos outros aparelhos. */
+const PASSWORD_CHANGED_ONLY = 'Senha alterada.';
 
 /** Classifica erros do GoTrue (Supabase Auth) por código, com fallback pela mensagem. */
 function classify(error: AuthError | { code?: string; message?: string; status?: number } | null): AuthCode | 'USER_EXISTS' | null {
@@ -84,6 +91,7 @@ function classify(error: AuthError | { code?: string; message?: string; status?:
   if (code === 'user_already_exists' || code === 'email_exists' || msg.includes('already registered')) return 'USER_EXISTS';
   if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'INVALID_CREDENTIALS';
   if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) return 'EMAIL_NOT_CONFIRMED';
+  if (code === 'same_password' || msg.includes('should be different from the old password')) return 'SAME_PASSWORD';
   if (code === 'weak_password' || msg.includes('password should be')) return 'WEAK_PASSWORD';
   if (status === 429 || code.startsWith('over_') || msg.includes('rate limit')) return 'RATE_LIMITED';
   return 'ERROR';
@@ -190,5 +198,44 @@ export function createAuthService(supabase: SupabaseClient<any, any, any>) {
     await dropSession();
   }
 
-  return { loginPlanLife, cadastrarPlanLife, logoutPlanLife };
+  /**
+   * Troca a senha de login no Supabase Auth (BUG-001: antes chamava POST /api/auth/password, que não existe mais).
+   * 1. Confere a senha atual entrando de novo com ela (isso também renova a sessão, o que o Supabase pede
+   *    quando a opção "Secure password change" está ligada).
+   * 2. Grava a nova senha com updateUser.
+   * 3. Desconecta os outros aparelhos (signOut scope "others"); este continua logado.
+   * Nunca lança: devolve um AuthResult com a mensagem para a tela.
+   */
+  async function trocarSenhaPlanLife(currentPassword: string, newPassword: string): Promise<AuthResult> {
+    if (!currentPassword || !newPassword) return result('INVALID_INPUT', { message: 'Preencha a senha atual e a nova senha.' });
+    if (newPassword.length < 8) return result('WEAK_PASSWORD');
+    if (newPassword === currentPassword) return result('SAME_PASSWORD');
+
+    try {
+      const { data: current } = await supabase.auth.getSession();
+      const email = current.session?.user?.email;
+      if (!email) return result('SESSION_MISSING');
+
+      const login = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+      const loginErr = classify(login.error);
+      if (loginErr === 'INVALID_CREDENTIALS') return result('WRONG_CURRENT_PASSWORD');
+      if (loginErr) return result(loginErr === 'USER_EXISTS' ? 'ERROR' : loginErr);
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      const updateErr = classify(error);
+      if (updateErr) return result(updateErr === 'USER_EXISTS' || updateErr === 'INVALID_CREDENTIALS' ? 'ERROR' : updateErr);
+
+      try {
+        const others = await supabase.auth.signOut({ scope: 'others' });
+        if (others?.error) return result('PASSWORD_CHANGED', { message: PASSWORD_CHANGED_ONLY });
+      } catch {
+        return result('PASSWORD_CHANGED', { message: PASSWORD_CHANGED_ONLY });
+      }
+      return result('PASSWORD_CHANGED');
+    } catch {
+      return result('ERROR');
+    }
+  }
+
+  return { loginPlanLife, cadastrarPlanLife, logoutPlanLife, trocarSenhaPlanLife };
 }

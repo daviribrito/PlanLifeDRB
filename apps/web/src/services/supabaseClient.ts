@@ -28,3 +28,4 @@ const notConfigured = () => {
 export const loginPlanLife: ReturnType<typeof createAuthService>['loginPlanLife'] = (...a) => (service ? service.loginPlanLife(...a) : notConfigured());
 export const cadastrarPlanLife: ReturnType<typeof createAuthService>['cadastrarPlanLife'] = (...a) => (service ? service.cadastrarPlanLife(...a) : notConfigured());
 export const logoutPlanLife: ReturnType<typeof createAuthService>['logoutPlanLife'] = () => (service ? service.logoutPlanLife() : notConfigured());
+export const trocarSenhaPlanLife: ReturnType<typeof createAuthService>['trocarSenhaPlanLife'] = (...a) => (service ? service.trocarSenhaPlanLife(...a) : notConfigured());

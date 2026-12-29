@@ -1,7 +1,7 @@
 import { LockKeyhole, LogOut, Palette, ShieldCheck, Sparkles, User as UserIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, auth, errorMessage, vault } from '../api/client';
+import { ApiError, api, auth, errorMessage, vault } from '../api/client';
 import { useAction, useApi } from '../api/hooks';
 import type { AiProvider, AiSettings, User, VaultStatus } from '../api/types';
 import { tile } from '../components/icons';
@@ -17,6 +17,7 @@ import { NAV_LAYOUTS, useNavLayout } from '../lib/nav-layout';
 import { PALETTES, usePalette, useTheme } from '../lib/theme';
 import { FRONT_INFO, useFlag } from '../lib/useAppInfo';
 import { RECOVERY_CODE_COUNT } from '../lib/vault-recovery';
+import { trocarSenhaPlanLife } from '../services/supabaseClient';
 
 const TIMEZONES = ['America/Sao_Paulo', 'America/Manaus', 'America/Belem', 'America/Fortaleza', 'America/Recife', 'America/Cuiaba', 'America/Rio_Branco', 'America/Noronha', 'Europe/Lisbon', 'UTC'];
 
@@ -170,10 +171,15 @@ function AppearanceSection() {
 
 function AccountSection() {
   const [f, setF] = useState({ currentPassword: '', newPassword: '' });
-  const change = useAction(() => api('/auth/password', { body: f }), {
-    success: 'Senha alterada. Outras sessões foram encerradas.',
-    onSuccess: () => setF({ currentPassword: '', newPassword: '' }),
-  });
+  // A senha de login é do Supabase Auth (BUG-001): confere a atual, grava a nova e desconecta os outros aparelhos.
+  const change = useAction(
+    async () => {
+      const r = await trocarSenhaPlanLife(f.currentPassword, f.newPassword);
+      if (!r.ok) throw new ApiError(400, r.code, r.message);
+      return r;
+    },
+    { success: (r) => r.message, onSuccess: () => setF({ currentPassword: '', newPassword: '' }) },
+  );
   return (
     <Section icon={<ShieldCheck size={16} />} title="Conta" color="var(--label-2)">
       <form

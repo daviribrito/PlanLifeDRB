@@ -394,6 +394,30 @@ export const CASOS: Caso[] = [
     esperado: 'Retorna ERROR com mensagem amigável, sem exceção e sem sessão',
     confianca: 'emulacao',
   },
+  {
+    id: 'AUTH-13',
+    grupo: 'authService — troca de senha',
+    titulo: 'Trocar senha pelo Supabase Auth (BUG-001)',
+    passos: ['Usuário logado no PlanLifeDRB', 'trocarSenhaPlanLife com a senha atual certa e uma nova', 'Login com a senha antiga e com a nova'],
+    esperado: 'PASSWORD_CHANGED; confere a atual, grava com updateUser e encerra as outras sessões; a antiga deixa de valer e a nova entra',
+    confianca: 'emulacao',
+  },
+  {
+    id: 'AUTH-14',
+    grupo: 'authService — troca de senha',
+    titulo: 'Trocar senha com dados errados',
+    passos: ['Senha atual errada', 'Nova senha igual à atual', 'Nova senha com menos de 8 caracteres', 'Sem sessão'],
+    esperado: 'WRONG_CURRENT_PASSWORD / SAME_PASSWORD / WEAK_PASSWORD / SESSION_MISSING, sem gravar senha nova',
+    confianca: 'emulacao',
+  },
+  {
+    id: 'AUTH-15',
+    grupo: 'authService — troca de senha',
+    titulo: 'Falhas do Supabase na troca de senha',
+    passos: ['Supabase pede reautenticação', 'Supabase não encerra as outras sessões', 'Falha de rede'],
+    esperado: 'ERROR sem trocar a senha / senha trocada com aviso sem citar os outros aparelhos / ERROR sem exceção',
+    confianca: 'emulacao',
+  },
 ];
 
 export const caso = (id: string): Caso => {

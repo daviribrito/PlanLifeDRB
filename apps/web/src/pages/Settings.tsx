@@ -13,11 +13,12 @@ import { RegenerateCodesSheet } from '../components/vault/RegenerateCodesSheet';
 import { ResetVaultSheet } from '../components/vault/ResetVaultSheet';
 import type { VaultNavState } from '../components/vault/vault-state';
 import { canViewCodeDocs } from '../lib/docs-access';
+import { sair } from '../lib/logout';
 import { NAV_LAYOUTS, useNavLayout } from '../lib/nav-layout';
 import { PALETTES, usePalette, useTheme } from '../lib/theme';
 import { FRONT_INFO, useFlag } from '../lib/useAppInfo';
 import { RECOVERY_CODE_COUNT } from '../lib/vault-recovery';
-import { trocarSenhaPlanLife } from '../services/supabaseClient';
+import { logoutPlanLife, trocarSenhaPlanLife } from '../services/supabaseClient';
 
 const TIMEZONES = ['America/Sao_Paulo', 'America/Manaus', 'America/Belem', 'America/Fortaleza', 'America/Recife', 'America/Cuiaba', 'America/Rio_Branco', 'America/Noronha', 'Europe/Lisbon', 'UTC'];
 
@@ -206,10 +207,7 @@ function AccountSection() {
           <button
             type="button"
             className="btn destructive"
-            onClick={async () => {
-              await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-              auth.set(null);
-            }}
+            onClick={() => sair({ signOut: logoutPlanLife, clearToken: () => auth.set(null) })}
           >
             <LogOut size={16} /> Sair
           </button>

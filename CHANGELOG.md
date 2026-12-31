@@ -167,6 +167,11 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Finanças: "1.500" gravava R$ 1,50** (bug do QA de 31/12; aguardando QA; PATCH, só front). O campo de valor lia o
+  ponto como decimal: "1.500" virava R$ 1,50 sem aviso e "1.500.000" era recusado como vazio. Agora o valor segue o
+  formato brasileiro (ponto é milhar, vírgula é decimal): "1500", "1.500" e "1.500,00" gravam R$ 1.500,00 e
+  "1.500.000" grava R$ 1.500.000,00. Embaixo do campo aparece como o valor vai ser gravado, ou um aviso quando não dá
+  para entender. Vale para lançamento, saldo da conta, meta, aporte, orçamento e simulador. Código por tela atualizado.
 - **Ajustes: Trocar senha voltava erro** (BUG-001 do QA; aguardando QA; PATCH, só front). O botão chamava
   `POST /api/auth/password`, que saiu da API quando o login passou para o Supabase Auth. Agora a troca é feita direto no
   Supabase: confere a senha atual, grava a nova e desconecta os outros aparelhos. Senha atual errada, nova igual à atual,

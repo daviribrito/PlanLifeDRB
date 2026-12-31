@@ -9,7 +9,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Rings } from '../components/Rings';
 import { Bar, Empty, MiniRing, Segmented, Sheet, Skeleton } from '../components/ui';
 import { cashflowAxis, cashflowBars, goalMeterText, goalProgress, kpiTiles, type CashflowMonth, type KpiTile } from '../lib/finance-calc';
-import { brDate, centsToInput, monthName, money, moneyRound, parseMoney, shortDate } from '../lib/format';
+import { brDate, centsToInput, monthName, money, moneyEcho, moneyRound, parseMoney, shortDate } from '../lib/format';
 import { topSlices } from '../lib/home-calc';
 
 const ACCOUNT_LABEL: Record<Account['type'], string> = {
@@ -674,6 +674,7 @@ function SimField({ label, unit, after, value, onChange }: { label: string; unit
         </span>
         <input className="input num" inputMode="decimal" value={value} onChange={onChange} aria-label={`${label} (${unit === '%' ? 'percentual' : 'reais'})`} />
       </span>
+      {unit === 'R$' && <MoneyEcho value={value} />}
     </label>
   );
 }
@@ -688,7 +689,19 @@ function MoneyField({ label, value, onChange, autoFocus }: { label: string; valu
         <span>R$</span>
         <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0,00" autoFocus={autoFocus} />
       </div>
+      <MoneyEcho value={value} />
     </label>
+  );
+}
+
+/** Mostra embaixo do campo como o valor será gravado ("1.500" → R$ 1.500,00) ou avisa que não entendeu. */
+function MoneyEcho({ value }: { value: string }) {
+  const echo = moneyEcho(value);
+  if (!echo) return null;
+  return (
+    <span className={`hint${echo.invalid ? ' danger' : ''}`} aria-live="polite">
+      {echo.text}
+    </span>
   );
 }
 

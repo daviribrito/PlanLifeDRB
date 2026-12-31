@@ -299,6 +299,9 @@ O saldo total soma todas.
 2. Escolha **Saída** ou **Entrada**, o valor, a conta, a categoria, a data e uma descrição.
 3. Salve. Filtre a lista por **Todos**, **Entradas** ou **Saídas**.
 
+Nos valores, o ponto separa o milhar e a vírgula separa os centavos: **1500**, **1.500** e **1.500,00** são
+R$ 1.500,00. Embaixo do campo aparece como o valor vai ser gravado.
+
 **Orçamento por categoria**
 
 1. Defina um limite mensal para uma categoria (ex.: Alimentação).

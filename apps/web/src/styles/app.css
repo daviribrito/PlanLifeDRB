@@ -505,6 +505,9 @@ a.row:hover {
   font-size: var(--t-caption);
   color: var(--label-3);
 }
+.field .hint.danger {
+  color: var(--danger);
+}
 .input,
 .field input:not([type='checkbox']):not([type='radio']):not([type='range']),
 .field select,

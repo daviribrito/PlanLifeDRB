@@ -84,13 +84,60 @@ const brlCompact = new Intl.NumberFormat('pt-BR', { style: 'currency', currency:
 export const money = (cents: number) => brl.format(cents / 100);
 export const moneyRound = (cents: number) => brlCompact.format(Math.round(cents / 100));
 
-/** Converte "1.234,56" ou "1234.56" em centavos. */
+/**
+ * Converte um valor em reais digitado no formato brasileiro em centavos.
+ *
+ * Ponto é separador de milhar e vírgula é decimal: "1500", "1.500", "1.500,00" e "R$ 1.500"
+ * viram 150000; "1.500.000" vira 150000000; "0,50" vira 50. Quando só há ponto, ele é milhar
+ * se vier seguido de 3 dígitos ("1.500") e decimal nos outros casos ("12.5", "1234.56").
+ * Com ponto e vírgula juntos, o último separador é o decimal ("1,500.00" também vale 1500).
+ * Grupos de milhar fora do padrão ("1.50.0") ou texto sem número devolvem `null`.
+ */
 export function parseMoney(input: string): number | null {
   const clean = input.replace(/[^\d,.-]/g, '');
-  if (!clean) return null;
-  const normalized = clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
+  if (!/\d/.test(clean) || clean.lastIndexOf('-') > 0) return null;
+  const negative = clean.startsWith('-');
+  const body = negative ? clean.slice(1) : clean;
+  const lastComma = body.lastIndexOf(',');
+  const lastDot = body.lastIndexOf('.');
+  const dots = body.split('.').length - 1;
+  const commas = body.split(',').length - 1;
+
+  let decimalSep: ',' | '.' | null = null;
+  if (lastComma >= 0 && lastDot >= 0) decimalSep = lastComma > lastDot ? ',' : '.';
+  else if (commas === 1) decimalSep = ',';
+  else if (dots === 1) {
+    const [int, dec] = body.split('.') as [string, string];
+    const looksLikeThousands = dec.length === 3 && int.length > 0 && int.length <= 3 && Number(int) > 0;
+    decimalSep = looksLikeThousands ? null : '.';
+  }
+  const thousandsSep = decimalSep === '.' || (!decimalSep && !dots) ? ',' : '.';
+
+  const cut = decimalSep ? body.lastIndexOf(decimalSep) : -1;
+  const intRaw = cut >= 0 ? body.slice(0, cut) : body;
+  const decRaw = cut >= 0 ? body.slice(cut + 1) : '';
+  if (decimalSep && decRaw.includes(decimalSep)) return null;
+  if (!/^\d*$/.test(decRaw)) return null;
+
+  let intDigits = intRaw;
+  if (intRaw.includes(thousandsSep)) {
+    const groups = intRaw.split(thousandsSep);
+    const [first, ...rest] = groups as [string, ...string[]];
+    if (!/^\d{1,3}$/.test(first) || !rest.every((g) => /^\d{3}$/.test(g))) return null;
+    intDigits = groups.join('');
+  }
+  if (!/^\d*$/.test(intDigits) || (!intDigits && !decRaw)) return null;
+
+  const cents = Number(intDigits || '0') * 100 + Math.round(Number(`${decRaw}000`.slice(0, 3)) / 10);
+  if (!Number.isSafeInteger(cents)) return null;
+  return negative ? -cents : cents;
+}
+
+/** Como o valor digitado será gravado, para mostrar embaixo do campo; vazio quando não há o que mostrar. */
+export function moneyEcho(input: string): { text: string; invalid: boolean } | null {
+  if (!input.trim()) return null;
+  const cents = parseMoney(input);
+  return cents === null ? { text: 'Valor não reconhecido. Use 1.500 ou 1.500,00.', invalid: true } : { text: `Vai gravar ${money(cents)}`, invalid: false };
 }
 
 export const centsToInput = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');

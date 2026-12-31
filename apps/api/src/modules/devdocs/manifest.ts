@@ -518,7 +518,7 @@ export const SCREENS: DocScreen[] = [
       { id: 'orcamento', label: 'Orçamento', kind: 'card', what: 'Limite por categoria e quanto já foi usado.', api: { method: 'PUT', path: '/api/finance/budgets' }, tables: [leGrava('budgets', 'define, troca ou remove o limite do mês por categoria'), ...le('transactions')], code: [tela(FINANCE, 'function BudgetCard(', 38), tela(FINANCE, 'function BudgetSheet(', 30), rota('finance/finance.routes.ts', "app.put('/budgets'", 2), servico('finance/finance.service.ts', 'async upsertBudget(')] },
       { id: 'metas', label: 'Metas e objetivos', kind: 'list', what: 'Progresso das metas; aportar ou retirar.', api: { method: 'GET', path: '/api/finance/goals' }, tables: METAS, code: [tela(FINANCE, 'function GoalCard(', 40), rota('finance/finance.routes.ts', "app.get('/goals'", 2), servico('finance/finance.service.ts', 'async listGoals(')] },
       { id: 'lancamentos', label: 'Lançamentos', kind: 'list', what: 'Últimos 40 lançamentos, com filtro por tipo.', api: { method: 'GET', path: '/api/finance/transactions' }, tables: le('transactions'), code: [tela(FINANCE, '<h2>Lançamentos</h2>', 30), rota('finance/finance.routes.ts', "app.get('/transactions'", 2), servico('finance/finance.service.ts', 'async listTransactions(')] },
-      { id: 'simulador', label: 'Simulador', kind: 'card', what: 'Quanto guardar por mês para chegar a um valor.', api: { method: 'POST', path: '/api/finance/simulate' }, tables: [], code: [tela(FINANCE, 'function Simulator(', 40), rota('finance/finance.routes.ts', "app.post('/simulate'", 2), apoio(A('modules/finance/finance-calc.ts'), 'export function', 30)] },
+      { id: 'simulador', label: 'Simulador', kind: 'card', what: 'Quanto guardar por mês para chegar a um valor. Os valores em R$ aceitam 1.500 ou 1.500,00 e mostram embaixo como foram lidos.', api: { method: 'POST', path: '/api/finance/simulate' }, tables: [], code: [tela(FINANCE, 'function Simulator(', 40), rota('finance/finance.routes.ts', "app.post('/simulate'", 2), apoio(A('modules/finance/finance-calc.ts'), 'export function', 30)] },
     ],
   },
   {
@@ -528,7 +528,7 @@ export const SCREENS: DocScreen[] = [
     frame: 'sheet',
     summary: 'Receita ou despesa com valor, categoria, data, descrição e conta.',
     fields: [
-      { id: 'valor', label: 'Valor', kind: 'input', what: 'Valor em reais; vira centavos na API.', code: [tela(FINANCE, 'function MoneyField(', 12)] },
+      { id: 'valor', label: 'Valor', kind: 'input', what: 'Valor em reais no formato brasileiro (1500, 1.500 ou 1.500,00 = R$ 1.500,00; ponto é milhar, vírgula é decimal); embaixo do campo aparece como vai gravar, ou o aviso quando o valor não é reconhecido. Vira centavos na API. O mesmo campo serve para saldo da conta, meta, aporte, orçamento e simulador.', code: [tela(FINANCE, 'function MoneyField(', 12), tela(FINANCE, 'function MoneyEcho(', 10), apoio(W('lib/format.ts'), 'export function parseMoney(', 44)] },
       { id: 'categoria', label: 'Categoria', kind: 'select', what: 'Categorias de receita ou despesa.', api: { method: 'GET', path: '/api/finance/categories' }, tables: [], code: [tela(FINANCE, '<span>Categoria</span>', 8), rota('finance/finance.routes.ts', "app.get('/categories'", 2)] },
       { id: 'data', label: 'Data', kind: 'input', what: 'Dia do lançamento.', code: [tela(FINANCE, '<span>Data</span>', 4)] },
       { id: 'descricao', label: 'Descrição', kind: 'input', what: 'Texto livre.', code: [tela(FINANCE, '<span>Descrição</span>', 4)] },

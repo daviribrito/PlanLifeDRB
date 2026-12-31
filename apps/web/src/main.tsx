@@ -17,6 +17,7 @@ import './styles/routine.css';
 import './styles/habits.css';
 import './styles/finance.css';
 import './styles/vault.css';
+import './styles/notebook.css';
 
 // Sincroniza o token com a sessão do Supabase em tempo real.
 if (supabase) {

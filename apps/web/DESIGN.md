@@ -324,6 +324,21 @@ Gradiente da paleta, 31 marcas que acendem até o valor, arco e botão girando (
   nunca aninhada; nada de `window.confirm`.
 - **Arquivados:** "Ver arquivados" no fim da página carrega sob demanda, com Restaurar e Excluir.
 
+### Caderno Preto
+- **Papel preto (`.nb-paper`):** o único lugar escuro grande da tela, e escuro nos dois temas e nas 4 paletas (é um
+  caderno preto). Tokens próprios `--nb-*` em `tokens.css`: papel `#121214` (escuro `#151518`), texto `#ecebe6`
+  (15.7:1), secundário 62% (6.6:1), dica 50% (4.6:1), grade de pontos de 4,5% a cada 22px. Não é um "cartão de
+  destaque": não usa o gradiente da paleta.
+- **Tipos com tom fixo:** Conversar `--nb-k-conversar` (azul claro), Anotação `--nb-k-anotar` (o próprio texto), Ideia
+  `--nb-k-ideia` (âmbar, também o cursor e a seleção). Todos ≥ 9.8:1 sobre o papel; chip ativo = texto no tom sobre o tom a 18% (≥ 6.7:1).
+- **Lista:** vidro, busca em cápsula, segmentado Todas/Conversar/Anotações/Ideias, item ativo em tinta, fixadas primeiro.
+- **Escrita:** coluna de 68ch, título 26–38px peso 600, texto 17px com altura de linha 1.75 que cresce com o conteúdo.
+  Salvamento automático com estado em `role="status"` (Salvando… / Salvo / Não salvou).
+- **Modo foco:** portal no body, tela cheia acima do dock e do orb (z 120), texto 19px; a barra fica a 50% e acende no
+  hover/foco. Esc sai e o cursor volta para onde estava. Sem animação com `prefers-reduced-motion`.
+- **Celular (≤ 900px):** uma coluna; com página aberta, só o papel e um botão Voltar.
+- Excluir abre folha de confirmação com foco em Cancelar; nada de `window.confirm`.
+
 ### Toast
 Pílula de tinta no rodapé central (acima da barra inferior no celular), ícone em círculo menta (ok) ou vermelho
 (erro), sobe com ease-out.

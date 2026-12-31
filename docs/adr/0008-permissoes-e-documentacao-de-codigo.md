@@ -32,6 +32,14 @@
    atualize o manifesto no mesmo commit.
 6. **Deploy antes da migration não derruba o app:** se a tabela ainda não existe (SQLSTATE `42P01`), ninguém
    tem permissão extra e o resto segue funcionando.
+7. **Cada campo diz quais tabelas do banco lê e grava** (`tables` no manifesto, catálogo `TABLES` com o que
+   cada tabela guarda), para ajudar no suporte e nos ajustes. É obrigatório em todo campo que chama a API
+   (`[]` quando não usa o banco). A página mostra os nomes com o schema do ambiente (`planlifedrb` ou
+   `planlifedrb_dev`, ADR 0007) e lembra que toda chamada logada também lê `perfis` e conta em `rate_limits`.
+   O teste falha se uma tabela citada não existir nas migrations ou se um campo com API não listar as tabelas.
+   O catálogo também traz as colunas de cada tabela (o teste confere com as migrations) e toda tabela do app precisa
+   aparecer em algum campo, ou numa lista de exceções com o motivo. `GET /api/devdocs/tables` devolve o índice por
+   tabela (a visão **Tabelas do banco** da página).
 
 ## Consequências
 

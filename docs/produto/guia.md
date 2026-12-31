@@ -75,6 +75,7 @@ As confirmações (por exemplo, "Salvo") aparecem numa pílula escura no rodapé
 | **Clique** num dia (visão Mês) | Abre aquele dia na visão Dia. |
 | **Setas**, **Home**, **End** na grade da Rotina | Andam entre os itens; **Enter** abre o item em foco. |
 | **Tab** logo ao abrir uma tela | Mostra **Pular para o conteúdo**, que leva direto à página. |
+| **Esc** no modo foco do Caderno Preto | Sai do modo foco. |
 
 <!-- flag: assistente_ia -->
 <!-- anim: teclas Ctrl/⌘ + K "pressionando" e o painel do assistente subindo -->
@@ -402,6 +403,32 @@ o PlanLifeDRB aberto; não há notificação no celular nem por e-mail.
 
 <!-- anim: sino balançando de leve quando chega aviso novo -->
 
+## Caderno Preto
+<!-- anchor: caderno -->
+
+O **Caderno Preto** é o seu caderno pessoal: um lugar para guardar o que você quer conversar com alguém, anotar ou
+idealizar. Cada página tem um tipo:
+
+| Tipo | Para quê |
+|---|---|
+| Conversar | Assuntos para levar a uma pessoa ou reunião. |
+| Anotação | Notas soltas do dia a dia. |
+| Ideia | Ideias para lapidar depois. |
+
+**Como fazer**
+
+- Criar: **Nova página**. O cursor já começa no título; **Enter** leva ao texto.
+- Escrever: tudo salva sozinho logo depois que você para de digitar. O canto da página mostra **Salvando…** e **Salvo**.
+- Escrever sem distração: o botão **Modo foco** abre a página em tela cheia, sem menus. **Esc** volta.
+- Achar uma página: busque por qualquer palavra do título ou do texto, ou filtre por **Conversar**, **Anotações** ou **Ideias**.
+- Deixar à mão: **Fixar no topo**. Tirar da lista sem apagar: **Arquivar** (as arquivadas ficam em **Arquivo**).
+- Apagar de vez: **Excluir página** pede confirmação.
+
+<!-- flag: assistente_ia -->
+O que você escreve no caderno fica só na sua conta e não é enviado ao assistente de IA.
+<!-- /flag -->
+
+
 <!-- flag: assistente_ia -->
 ## Assistente de IA
 <!-- anchor: assistente-de-ia -->
@@ -466,8 +493,9 @@ conversas anteriores.
   cores de alerta e de cada área (como o laranja do Cofre) continuam as mesmas.
   Em **Menu**, escolha **Lateral** (o dock à esquerda) ou **Superior** (abas no topo) para o computador; no celular a
   barra do rodapé não muda.
-- **Conta**: trocar a senha de login e **Sair**. Depois de 5 erros na senha atual em 15 minutos, a troca e o login
-  ficam bloqueados por alguns minutos.
+- **Conta**: trocar a senha de login e **Sair**. Para trocar, digite a senha atual e a nova (mínimo de 8 caracteres e
+  diferente da atual). Os outros aparelhos onde você estava logado são desconectados; este continua. Depois de muitas
+  tentativas erradas, a troca e o login ficam bloqueados por alguns minutos.
 <!-- flag: assistente_ia -->
 - **Assistente de IA**: as IAs conectadas (modelo e chave de cada uma), qual IA responde cada tipo de pedido e a
   criatividade.

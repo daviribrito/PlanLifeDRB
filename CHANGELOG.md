@@ -16,6 +16,23 @@ Em desenvolvimento ou aguardando QA. Nada desta seção está numa versão ainda
 Próximo corte previsto: **0.2.0**.
 
 ### Adicionado
+- **Caderno Preto** (aguardando QA; MINOR, tabela nova `notebook_notes` e rotas `/api/notebook/*`). Página `/caderno`
+  com o caderno pessoal para o que se quer conversar, anotar ou idealizar: lista de páginas (fixadas primeiro, busca no
+  título e no texto, filtro por tipo e Arquivo), papel preto para escrever com salvamento automático, modo foco em tela
+  cheia (Esc sai) e exclusão com confirmação. Migration `20261229000001_caderno_preto.sql` (com RLS) e a versão para o
+  schema de homologação. Tela nova no Código por tela.
+- **Código por tela: mapa completo de onde cada dado fica** (aguardando QA; MINOR, rota nova `GET /api/devdocs/tables`
+  e campo `columns` nas tabelas). Telas novas no mapa: **Integrações** (chaves de API e apps conectados, em `api_keys`
+  com a chave só como hash), **Autorizar app** (OAuth do conector, com registro, troca de tokens e `/api/mcp`) e a própria
+  página. Campos que faltavam: estado do cofre, novos códigos de recuperação, apagar o cofre, histórico e exclusão de
+  senha, excluir evento, arquivar e excluir hábito, desmarcar check-in, excluir lançamento, contas, metas, marcar aviso
+  como lido. Cada tabela mostra as colunas (conferidas com as migrations), e a visão **Tabelas do banco** lista, por
+  tabela, cada campo que lê ou grava nela, com busca por tabela ou coluna.
+- **Código por tela mostra as tabelas do banco** (aguardando QA; MINOR, campos novos `tables` e `alwaysTables` em
+  `/api/devdocs/screens*`; sem tabela nova). Cada campo da página `/docfilescode` agora lista as tabelas que lê e
+  grava (com o que cada uma guarda e quando é usada), e o cabeçalho de cada tela resume todas as tabelas dela. Os
+  nomes saem com o schema do ambiente (`planlifedrb_dev` no preview do dev). Serve para ajustar o sistema e dar
+  suporte sem ter que seguir o código até o SQL.
 - **Perguntas da IA no plano de estudos** (aguardando QA; MINOR, rotas novas `POST /api/ai/study-quiz`,
   `POST /api/ai/study-quiz/grade` e `POST /api/routine/events/:id/occurrences/:date/postpone`; sem tabela nova).
   Numa sessão de estudo, a IA conectada cria 5 perguntas fáceis, 5 médias e 5 difíceis sobre o tema do dia, corrige
@@ -150,6 +167,10 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Ajustes: Trocar senha voltava erro** (BUG-001 do QA; aguardando QA; PATCH, só front). O botão chamava
+  `POST /api/auth/password`, que saiu da API quando o login passou para o Supabase Auth. Agora a troca é feita direto no
+  Supabase: confere a senha atual, grava a nova e desconecta os outros aparelhos. Senha atual errada, nova igual à atual,
+  nova fraca e sessão expirada viram mensagens claras. Código por tela atualizado.
 - **Assistente: prazo único quando a primeira IA falha** (aguardando QA; PATCH). A reserva começava o relógio do zero:
   se a primeira IA demorava e falhava, a soma passava dos 60 s da Vercel e aparecia um erro genérico. Agora o pedido
   inteiro tem 30 s para começar chamadas; sem tempo para a reserva, a mensagem diz o erro da primeira IA e pede para tentar de novo.
@@ -222,6 +243,10 @@ Próximo corte previsto: **0.2.0**.
 - Sessão de login expirada durante o uso do Cofre agora leva à tela de login. Para isso, credencial errada em
   `POST /api/vault/setup/confirm` e `POST /api/vault/master` responde 401 `VAULT_INVALID_CREDENTIALS` (antes
   `UNAUTHORIZED`).
+- **Ajustes: Sair não encerrava a sessão** (BUG-002 do QA; aguardando QA; PATCH, só front). O botão chamava
+  `POST /api/auth/logout`, que não existe mais, e só apagava o token em memória: a sessão do Supabase ficava salva no
+  navegador e voltava ao recarregar a página. Agora Sair encerra a sessão do Supabase neste aparelho antes de voltar à
+  tela de login, mesmo sem rede. Código por tela atualizado.
 
 ### Segurança
 - **Limite de requisições na API** (ADR 0009; aguardando QA; MINOR, tabela nova `rate_limits`). Por minuto: 300 por

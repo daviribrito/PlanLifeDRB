@@ -419,6 +419,25 @@ export interface AiConversation {
 export type DocFieldKind = 'title' | 'button' | 'input' | 'select' | 'textarea' | 'toggle' | 'list' | 'chart' | 'kpi' | 'card' | 'nav' | 'text';
 export type DocFrame = 'page' | 'panel' | 'sheet';
 export type DocCodeRole = 'tela' | 'rota' | 'serviço' | 'apoio';
+export type DocTableAccess = 'lê' | 'grava' | 'lê e grava';
+
+/** Tabela do banco ligada a um campo ou tela; o nome já vem com o schema do ambiente. */
+export interface DocTable {
+  table: string;
+  access: DocTableAccess;
+  note?: string;
+  what: string;
+  columns: string[];
+}
+
+/** Índice por tabela (/devdocs/tables): colunas e cada campo de tela que lê ou grava a tabela. */
+export interface DocTableIndexEntry {
+  table: string;
+  what: string;
+  columns: string[];
+  always: boolean;
+  usedBy: { screenId: string; screenTitle: string; fieldId: string; fieldLabel: string; access: DocTableAccess; note?: string }[];
+}
 
 export interface DocScreenSummary {
   id: string;
@@ -428,6 +447,7 @@ export interface DocScreenSummary {
   summary: string;
   fieldCount: number;
   files: string[];
+  tables: string[];
 }
 
 export interface DocSnippet {
@@ -446,15 +466,40 @@ export interface DocField {
   kind: DocFieldKind;
   what: string;
   api?: { method: string; path: string };
+  /** Ausente: o campo não fala com a API. Vazio: fala, mas não usa o banco. */
+  tables?: DocTable[];
   code: DocSnippet[];
 }
 
-export interface DocScreen extends Omit<DocScreenSummary, 'fieldCount' | 'files'> {
+export interface DocScreen extends Omit<DocScreenSummary, 'fieldCount' | 'files' | 'tables'> {
   fields: DocField[];
+  /** Tabelas de todos os campos da tela, uma vez cada. */
+  tables: DocTable[];
+  /** Tabelas que toda chamada logada usa (sessão e limite de chamadas). */
+  alwaysTables: DocTable[];
 }
 
 export interface DocFile {
   file: string;
   lineCount: number;
   code: string;
+}
+/** Caderno Preto: uma página do caderno pessoal. */
+export type NoteKind = 'conversar' | 'anotar' | 'ideia';
+export interface NotebookNote {
+  id: string;
+  title: string;
+  body: string;
+  kind: NoteKind;
+  pinned: boolean;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface NotebookCounts {
+  total: number;
+  conversar: number;
+  anotar: number;
+  ideia: number;
+  archived: number;
 }

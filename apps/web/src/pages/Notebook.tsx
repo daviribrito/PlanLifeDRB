@@ -26,6 +26,7 @@ import { PageHeader } from '../components/PageHeader';
 import { toast } from '../components/Toast';
 import { Empty, Segmented, Sheet, Skeleton } from '../components/ui';
 import { BODY_MAX, editedLabel, KIND_FILTER_LABEL, KIND_LABEL, KINDS, noteExcerpt, noteTitle, type SaveState, saveLabel, TITLE_MAX, wordCount } from '../lib/notebook';
+import { createAutosave } from '../lib/notebook-autosave';
 
 const KIND_ICON: Record<NoteKind, LucideIcon> = { conversar: MessageCircle, anotar: PenLine, ideia: Lightbulb };
 type Filter = 'todas' | NoteKind;
@@ -215,44 +216,30 @@ function Editor({ note, onBack, onGone, refresh }: { note: NotebookNote; onBack:
   const [editedAt, setEditedAt] = useState(note.updatedAt);
   const [focus, setFocus] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const pending = useRef<Partial<Draft>>({});
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number | null>(null);
 
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const patch = pending.current;
-    if (!Object.keys(patch).length) return;
-    pending.current = {};
-    setState('saving');
-    try {
-      const saved = await api<NotebookNote>(`/notebook/notes/${note.id}`, { method: 'PATCH', body: patch });
-      setEditedAt(saved.updatedAt);
-      setState(Object.keys(pending.current).length ? 'pending' : 'saved');
-      void refresh();
-    } catch {
-      // Devolve o que não foi salvo para a próxima tentativa.
-      pending.current = { ...patch, ...pending.current };
-      setState('error');
-      timer.current = setTimeout(() => void flush(), 4000);
-    }
-  }, [note.id, refresh]);
+  // Um salvamento por vez (BUG-004): o texto digitado com um PATCH em voo sai logo depois dele.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const [saver] = useState(() =>
+    createAutosave<Draft, NotebookNote>({
+      send: (patch) => api<NotebookNote>(`/notebook/notes/${note.id}`, { method: 'PATCH', body: patch }),
+      onState: setState,
+      onSaved: (saved) => {
+        setEditedAt(saved.updatedAt);
+        void refreshRef.current();
+      },
+    }),
+  );
 
   const change = (patch: Partial<Draft>, now = false) => {
     setDraft((d) => ({ ...d, ...patch }));
-    pending.current = { ...pending.current, ...patch };
-    setState('pending');
-    if (timer.current) clearTimeout(timer.current);
-    if (now) void flush();
-    else timer.current = setTimeout(() => void flush(), 700);
+    saver.change(patch, now);
   };
 
   // Ao sair da página (outra nota, outra tela), salva o que ficou pendente.
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-  useEffect(() => () => void flushRef.current(), []);
+  useEffect(() => () => void saver.flush(), [saver]);
   // Fechar a aba com algo por salvar pede confirmação do navegador.
   useEffect(() => {
     if (state === 'saved') return;
@@ -315,8 +302,7 @@ function Editor({ note, onBack, onGone, refresh }: { note: NotebookNote; onBack:
   const remove = async () => {
     setDeleting(true);
     try {
-      if (timer.current) clearTimeout(timer.current);
-      pending.current = {};
+      saver.discard();
       await api(`/notebook/notes/${note.id}`, { method: 'DELETE' });
       setState('saved');
       toast('Página excluída');

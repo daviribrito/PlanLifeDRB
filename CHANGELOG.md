@@ -167,6 +167,11 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Caderno: texto mais novo podia se perder com internet lenta** (BUG-004 do QA; aguardando QA; PATCH, só front). Se
+  você continuava digitando enquanto o salvamento anterior ainda estava indo, a tela mostrava "Salvo" antes da hora e
+  parava de avisar ao fechar a aba; os dois envios também podiam chegar fora de ordem e o texto antigo ficar por último.
+  Agora o Caderno salva um envio por vez: o que foi digitado nesse meio sai logo depois, "Salvo" só aparece quando o
+  texto mais novo está gravado e o aviso de fechar a aba fica ligado até lá. Código por tela atualizado.
 - **Finanças: "1.500" gravava R$ 1,50** (bug do QA de 31/12; aguardando QA; PATCH, só front). O campo de valor lia o
   ponto como decimal: "1.500" virava R$ 1,50 sem aviso e "1.500.000" era recusado como vazio. Agora o valor segue o
   formato brasileiro (ponto é milhar, vírgula é decimal): "1500", "1.500" e "1.500,00" gravam R$ 1.500,00 e

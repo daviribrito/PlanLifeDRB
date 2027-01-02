@@ -421,7 +421,8 @@ idealizar. Cada página tem um tipo:
 **Como fazer**
 
 - Criar: **Nova página**. O cursor já começa no título; **Enter** leva ao texto.
-- Escrever: tudo salva sozinho logo depois que você para de digitar. O canto da página mostra **Salvando…** e **Salvo**.
+- Escrever: tudo salva sozinho logo depois que você para de digitar. O canto da página mostra **Salvando…** e,
+  quando tudo o que você escreveu já foi gravado, **Salvo**. Até lá, fechar a aba pede confirmação.
 - Escrever sem distração: o botão **Modo foco** abre a página em tela cheia, sem menus. **Esc** volta.
 - Achar uma página: busque por qualquer palavra do título ou do texto, ou filtre por **Conversar**, **Anotações** ou **Ideias**.
 - Deixar à mão: **Fixar no topo**. Tirar da lista sem apagar: **Arquivar** (as arquivadas ficam em **Arquivo**).

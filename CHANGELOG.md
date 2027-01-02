@@ -167,6 +167,9 @@ Próximo corte previsto: **0.2.0**.
 - Build: bundle inicial dividido com lazy loading de Cofre, Finanças, Hábitos e Avisos; dependências pesadas em chunks separados.
 
 ### Corrigido
+- **Avisos de meta abriam o Início** (BUG-005 do QA de 01/01; aguardando QA; PATCH, API e front). Os avisos de meta com
+  prazo perto ou atrasada apontavam para `/financas/metas/:id`, tela que não existe, e o app caía no Início. Agora abrem
+  Finanças e rolam até **Metas e objetivos**; os avisos já gravados com o link antigo também. Código por tela atualizado.
 - **Finanças: "1.500" gravava R$ 1,50** (bug do QA de 31/12; aguardando QA; PATCH, só front). O campo de valor lia o
   ponto como decimal: "1.500" virava R$ 1,50 sem aviso e "1.500.000" era recusado como vazio. Agora o valor segue o
   formato brasileiro (ponto é milhar, vírgula é decimal): "1500", "1.500" e "1.500,00" gravam R$ 1.500,00 e

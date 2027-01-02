@@ -398,7 +398,7 @@ Os avisos aparecem em **Avisos** e o número no dock mostra os não lidos. Você
 
 **Como fazer**
 
-- Abrir o assunto: toque no aviso.
+- Abrir o assunto: toque no aviso. Os avisos de meta abrem **Finanças** já em **Metas e objetivos**.
 - Marcar um como lido ou não lido, excluir, ou **marcar todos como lidos**.
 
 Avisos lidos há mais de 30 dias são apagados automaticamente. Os avisos são calculados enquanto você está com

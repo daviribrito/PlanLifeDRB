@@ -10,6 +10,7 @@ import { Backdrop, TopBar } from './components/Shell';
 import { Toaster } from './components/Toast';
 import { UpdateBanner } from './components/UpdateBanner';
 import { canViewCodeDocs, canViewDocs } from './lib/docs-access';
+import { GOALS_LINK } from './lib/notification-link';
 import { useFlag } from './lib/useAppInfo';
 import { HomePage } from './pages/Home';
 import { LoginPage } from './pages/Login';
@@ -160,6 +161,8 @@ function AuthedApp() {
             </LazyRoute>
           }
         />
+        {/* avisos de meta antigos apontavam para /financas/metas/:id (BUG-005) */}
+        <Route path="/financas/metas/*" element={<Navigate to={GOALS_LINK} replace />} />
         {/* link dos avisos `vault_security` (ADR 0006) */}
         <Route path="/vault" element={<Navigate to="/cofre" replace />} />
         <Route

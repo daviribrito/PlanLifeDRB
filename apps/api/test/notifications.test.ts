@@ -6,7 +6,7 @@ afterEach(async () => t?.close());
 
 // Relógio padrão: 2026-12-01 12:00 em São Paulo (15:00Z), terça-feira
 const refresh = async () => (await t.req({ method: 'POST', url: '/api/notifications/refresh' })).json();
-const list = async () => (await t.req({ method: 'GET', url: '/api/notifications' })).json() as Promise<{ id: string; type: string; title: string; severity: string; read: boolean }[]>;
+const list = async () => (await t.req({ method: 'GET', url: '/api/notifications' })).json() as Promise<{ id: string; type: string; title: string; severity: string; read: boolean; link: string | null }[]>;
 
 describe('notificações', () => {
   it('avisa evento próximo dentro da antecedência e não duplica', async () => {
@@ -70,6 +70,17 @@ describe('notificações', () => {
     await refresh();
     const types = (await list()).map((n) => n.type).sort();
     expect(types).toEqual(['budget_over', 'goal_deadline']);
+  });
+
+  it('avisos de meta (prazo perto e atrasada) abrem Finanças nas metas', async () => {
+    t = await createTestApp();
+    // prazo em 19 dias → goal_deadline; prazo em 6 meses sem nenhum aporte → goal_behind
+    await t.req({ method: 'POST', url: '/api/finance/goals', payload: { name: 'Viagem', kind: 'travel', targetCents: 500_000, deadline: '2026-12-20' } });
+    await t.req({ method: 'POST', url: '/api/finance/goals', payload: { name: 'Notebook', kind: 'other', targetCents: 800_000, deadline: '2027-06-01' } });
+    await refresh();
+    const goals = (await list()).filter((n) => n.type.startsWith('goal_'));
+    expect(goals.map((n) => n.type).sort()).toEqual(['goal_behind', 'goal_deadline']);
+    for (const n of goals) expect(n.link).toBe('/financas#metas');
   });
 
   it('marcar como lida, todas lidas, desmarcar e excluir', async () => {

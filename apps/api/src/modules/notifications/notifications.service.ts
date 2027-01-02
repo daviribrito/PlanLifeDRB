@@ -62,6 +62,8 @@ const toNotification = (r: NotificationRow) => ({
 const DEFAULT_HABIT_REMINDER = '20:00';
 /** Antecedência padrão para avisar de eventos sem lembrete definido. */
 const DEFAULT_EVENT_REMINDER = 15;
+/** Avisos de meta abrem Finanças na seção de metas (o front não tem tela por meta; BUG-005). */
+export const GOALS_LINK = '/financas#metas';
 
 export class NotificationsService {
   private timer: NodeJS.Timeout | null = null;
@@ -181,7 +183,7 @@ export class NotificationsService {
           type: 'goal_deadline',
           title: `Meta "${g.name}" vence em ${daysLeft} dia(s)`,
           body: `${g.progress.percent}% concluída`,
-          link: `/financas/metas/${g.id}`,
+          link: GOALS_LINK,
           severity: 'warning',
           dedupeKey: `goal-deadline:${g.id}:${g.deadline}`,
         });
@@ -190,7 +192,7 @@ export class NotificationsService {
           type: 'goal_behind',
           title: `Meta "${g.name}" está atrasada`,
           body: g.progress.requiredMonthlyCents ? `Aporte necessário: ${formatBRL(g.progress.requiredMonthlyCents)}/mês` : undefined,
-          link: `/financas/metas/${g.id}`,
+          link: GOALS_LINK,
           severity: 'info',
           dedupeKey: `goal-behind:${g.id}:${month}`,
         });

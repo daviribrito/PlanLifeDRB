@@ -6,6 +6,7 @@ import type { AppNotification } from '../api/types';
 import { HabitsIcon, tile } from '../components/icons';
 import { PageHeader } from '../components/PageHeader';
 import { Empty, Skeleton } from '../components/ui';
+import { notificationTarget } from '../lib/notification-link';
 
 const ICONS: Record<string, { icon: typeof Bell; color: string }> = {
   event_upcoming: { icon: CalendarClock, color: 'var(--c-routine)' },
@@ -116,7 +117,7 @@ export function NotificationsPage() {
                         className="notif-main"
                         onClick={() => {
                           if (!n.read) markRead.mutate(n);
-                          if (n.link) nav(n.link.split('?')[0]!);
+                          if (n.link) nav(notificationTarget(n.link));
                         }}
                       >
                         <span className="icon-tile notif-icon" style={tile(meta.color)} aria-hidden>

@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, Calculator, ChartPie, PiggyBank, ReceiptText, Plus, Target, Trash2, TriangleAlert, Wallet } from 'lucide-react';
-import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAction, useApi } from '../api/hooks';
 import type { Account, FinanceSummary, Goal, GoalStatus, MonthReport, Transaction } from '../api/types';
@@ -9,6 +10,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Rings } from '../components/Rings';
 import { Bar, Empty, MiniRing, Segmented, Sheet, Skeleton } from '../components/ui';
 import { cashflowAxis, cashflowBars, goalMeterText, goalProgress, kpiTiles, type CashflowMonth, type KpiTile } from '../lib/finance-calc';
+import { GOALS_ANCHOR } from '../lib/notification-link';
 import { brDate, centsToInput, monthName, money, moneyEcho, moneyRound, parseMoney, shortDate } from '../lib/format';
 import { topSlices } from '../lib/home-calc';
 
@@ -58,6 +60,13 @@ export function FinancePage() {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [showAll, setShowAll] = useState(false);
   const s = summary.data;
+  // Link dos avisos de meta (/financas#metas): rola até "Metas e objetivos" quando a seção aparece.
+  const { hash } = useLocation();
+  const goalsReady = !!s && goals.data !== undefined;
+  useEffect(() => {
+    if (hash !== `#${GOALS_ANCHOR}` || !goalsReady) return;
+    document.getElementById(GOALS_ANCHOR)?.scrollIntoView({ block: 'start' });
+  }, [hash, goalsReady]);
 
   return (
     <main className="page finance fin">
@@ -224,7 +233,7 @@ export function FinancePage() {
           </section>
 
           {/* Metas */}
-          <div className="section-title">
+          <div className="section-title" id={GOALS_ANCHOR}>
             <h2>Metas e objetivos</h2>
             <button className="btn plain sm" onClick={() => setSheet({ kind: 'goal' })}>
               Nova meta
